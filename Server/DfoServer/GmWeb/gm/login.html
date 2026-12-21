@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>登录 · 阿拉德 GM 工作台</title>
+<link rel="stylesheet" href="/gm/login.css">
+<script src="/gm/login.js" defer></script>
+</head>
+<body>
+<main class="login-shell">
+  <section class="login-card" aria-labelledby="login-title">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">A</span>
+      <span class="brand-text"><strong>ARAD / ADMIN</strong><small>阿拉德管理工作台</small></span>
+    </div>
+    <p class="eyebrow">GM CONSOLE / AUTHORIZATION</p>
+    <h1 id="login-title">登录 GM 工作台</h1>
+    <p class="lead">输入 GM 令牌，或导入令牌文件后进入管理页面。</p>
+
+    <form id="login-form" novalidate>
+      <label for="token">GM 令牌</label>
+      <div class="token-row">
+        <input id="token" name="token" type="password" autocomplete="off" spellcheck="false"
+               placeholder="粘贴或输入 GM 令牌" maxlength="128" autofocus>
+        <button type="button" id="toggle-token" class="ghost" aria-label="显示令牌">显示</button>
+      </div>
+      <p class="hint">令牌验证通过后保存在浏览器的 HttpOnly Cookie 中，不写入本地存储。</p>
+      <button type="submit" id="submit" class="primary">进入 GM 工作台</button>
+      <p id="error" class="error" role="alert" hidden></p>
+    </form>
+
+    <div class="divider" aria-hidden="true"><span>或</span></div>
+
+    <div class="import-box">
+      <input id="token-file" type="file" hidden>
+      <label for="token-file" class="file-button" tabindex="0">导入令牌文件</label>
+      <p class="hint">支持纯令牌文本、<code>GM_TOKEN=...</code> 或含 <code>token</code> / <code>gm.token</code> 的 JSON。</p>
+    </div>
+
+    <footer>
+      <a href="/gm/">本机或已登录？直接进入 GM 工作台</a>
+      <span>远程访问需要有效的 GM 令牌</span>
+    </footer>
+  </section>
+</main>
+</body>
+</html>

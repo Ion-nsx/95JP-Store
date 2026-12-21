@@ -15,13 +15,18 @@ internal static partial class GmWebServer
         ["styles.css"] = "text/css; charset=utf-8",
         ["workbench.css"] = "text/css; charset=utf-8",
         ["polish.css"] = "text/css; charset=utf-8",
-        ["theme.css"] = "text/css; charset=utf-8"
+        ["theme.css"] = "text/css; charset=utf-8",
+        ["login.html"] = "text/html; charset=utf-8",
+        ["login.js"] = "text/javascript; charset=utf-8",
+        ["login.css"] = "text/css; charset=utf-8"
     };
 
     // /gm/ 是页面根路径；子资源与页面同源，写接口仍由请求边界校验 X-GM-Request: 1。
     // 只用一条 catch-all 路由，避免与显式 /gm/ 路由同时命中造成歧义。
     static void MapGmUi(WebApplication app)
     {
+        // 根路径进入登录首页；登录成功后跳转 /gm/。
+        app.MapGet("/", () => Results.Redirect("/gm/login.html"));
         app.MapGet("/gm/{**path}", (string? path) => GmPage(path));
     }
 

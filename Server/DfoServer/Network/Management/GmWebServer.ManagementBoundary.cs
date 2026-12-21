@@ -71,17 +71,31 @@ internal static partial class GmWebServer
                 bool sameMachine = peer is not null && listener is not null && (loopback || peer.Equals(listener) || local.Contains(peer));
                 bool tokenPath = context.Request.Path.StartsWithSegments("/gm", StringComparison.Ordinal) ||
                     context.Request.Path.StartsWithSegments("/api", StringComparison.Ordinal);
-                if (!sameMachine && (!tokenGate || !tokenPath))
+                // 登录首页及其静态资源无需令牌；/api/session 自行校验请求体中的令牌。
+                bool loginAsset = tokenGate && HttpMethods.IsGet(context.Request.Method) &&
+                    (context.Request.Path == "/" || context.Request.Path == "/gm/login.html" ||
+                     context.Request.Path == "/gm/login.js" || context.Request.Path == "/gm/login.css");
+                bool sessionLogin = tokenGate && HttpMethods.IsPost(context.Request.Method) &&
+                    context.Request.Path == "/api/session";
+                if (!sameMachine && !loginAsset && !sessionLogin)
                 {
-                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                    return;
-                }
-                if (!sameMachine)
-                {
+                    if (!tokenGate || !tokenPath)
+                    {
+                        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                        return;
+                    }
                     switch (Authorize(context, gmToken!))
                     {
                         case TokenGate.Redirected: return;
                         case TokenGate.Denied:
+                            // 未登录访问 GM 首页时跳到登录页；带错误 k 查询串的仍按原约定拒绝。
+                            bool landing = HttpMethods.IsGet(context.Request.Method) &&
+                                (context.Request.Path == "/gm" || context.Request.Path == "/gm/" || context.Request.Path == "/gm/index.html");
+                            if (landing && !context.Request.Query.ContainsKey("k"))
+                            {
+                                context.Response.Redirect("/gm/login.html");
+                                return;
+                            }
                             context.Response.StatusCode = StatusCodes.Status403Forbidden;
                             return;
                     }

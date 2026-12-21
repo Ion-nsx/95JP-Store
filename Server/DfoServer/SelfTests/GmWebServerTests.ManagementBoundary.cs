@@ -81,6 +81,21 @@ internal static partial class GmWebServerTests
         var badQuery = ManagementRequest("/gm/", "GET", remote, publicAddress, gmPort);
         badQuery.Request.QueryString = new QueryString("?k=wrong-token-0123456789");
         await BoundaryResult(guarded, badQuery, 403, false, "查询串令牌错误仍拒绝");
+        await BoundaryResult(guarded, ManagementRequest("/gm/", "GET", remote, publicAddress, gmPort), 302, false,
+            "未登录访问GM首页跳转登录页");
+        var loginPage = ManagementRequest("/gm/login.html", "GET", remote, publicAddress, gmPort);
+        await BoundaryResult(guarded, loginPage, 200, true, "登录页资源无需令牌即可到达");
+        await BoundaryResult(guarded, ManagementRequest("/gm/login.js", "GET", remote, publicAddress, gmPort), 200, true,
+            "登录脚本无需令牌即可到达");
+        await BoundaryResult(guarded, ManagementRequest("/gm/login.css", "GET", remote, publicAddress, gmPort), 200, true,
+            "登录样式无需令牌即可到达");
+        await BoundaryResult(guarded, ManagementRequest("/", "GET", remote, publicAddress, gmPort), 200, true,
+            "根路径无需令牌即可到达登录引导");
+        var sessionLogin = ManagementRequest("/api/session", "POST", remote, publicAddress, gmPort);
+        await BoundaryResult(guarded, sessionLogin, 200, true, "会话登录入口无需既有令牌即可到达");
+        var sessionWithoutWriteHeader = ManagementRequest("/api/session", "POST", remote, publicAddress, gmPort);
+        sessionWithoutWriteHeader.Request.Headers.Remove("X-GM-Request");
+        await BoundaryResult(guarded, sessionWithoutWriteHeader, 403, false, "会话登录入口仍要求X-GM-Request写头");
         var writeWithoutHeader = ManagementRequest("/api/debug", "POST", remote, publicAddress, gmPort);
         writeWithoutHeader.Request.Headers["X-GM-Token"] = token;
         writeWithoutHeader.Request.Headers.Remove("X-GM-Request");

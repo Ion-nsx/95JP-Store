@@ -158,6 +158,7 @@ internal static partial class GmWebServer
         MapQuestCareer(app, data);
         MapAvatar(app, data);
         MapConfigurations(app, data);
+        MapSession(app, gmToken);
         MapGmUi(app);
     }
 
