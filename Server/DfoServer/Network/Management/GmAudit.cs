@@ -7,9 +7,11 @@ namespace DfoServer.Network.Management;
 internal sealed record GmAuditEntry(DateTimeOffset Time, string Operator, string Action, string Target, string Command,
     bool Ok, string Before, string After, string Result);
 
-internal sealed class GmAudit(string path, bool enabled = true)
+internal sealed class GmAudit(string path, bool enabled = true, long maxBytes = 32L * 1024 * 1024, int retainedFiles = 10)
 {
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    internal const long DefaultMaxBytes = 32L * 1024 * 1024;
+    internal const int DefaultRetainedFiles = 10;
     readonly object gate = new();
 
     public string Path => path;
@@ -25,7 +27,22 @@ internal sealed class GmAudit(string path, bool enabled = true)
         {
             string? directory = System.IO.Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+            RotateIfNeeded(line);
             File.AppendAllText(path, line + "\n", new UTF8Encoding(false));
+        }
+    }
+
+    // 与 BufferedLogFile 相同的命名约定：path.1 最新，path.N 最旧；活动路径始终指向最新文件。
+    void RotateIfNeeded(string incoming)
+    {
+        if (maxBytes <= 0 || retainedFiles <= 0 || !File.Exists(path)) return;
+        long size = new FileInfo(path).Length;
+        if (size == 0 || size + Encoding.UTF8.GetByteCount(incoming) + 1 <= maxBytes) return;
+        for (int i = retainedFiles; i >= 1; i--)
+        {
+            string source = i == 1 ? path : path + "." + (i - 1);
+            string destination = path + "." + i;
+            if (File.Exists(source)) File.Move(source, destination, overwrite: true);
         }
     }
 

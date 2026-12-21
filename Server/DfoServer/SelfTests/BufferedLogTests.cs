@@ -123,6 +123,40 @@ internal static class BufferedLogTests
             }
         }
         finally { if (Directory.Exists(root)) TestFiles.DeleteDirectory(root, true); }
+
+        // 大小轮转：超过 maxBytes 后把旧文件重命名，最多保留 retainedFiles 份，活动文件继续写。
+        string rotationRoot = Path.Combine(Path.GetTempPath(), "buffered-log-rotate-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(rotationRoot);
+            string rotated = Path.Combine(rotationRoot, "server.jsonl");
+            using (var rlog = new BufferedLogFile(() => new FileStream(rotated, FileMode.Append, FileAccess.Write, FileShare.Read, 32768), _ => { }, TimeSpan.FromMinutes(1), rotated, 120, 3))
+            {
+                for (int i = 0; i < 20; i++) rlog.Append(new string('a', 32) + "\n");
+                rlog.Flush();
+            }
+            TestCheck.That(File.Exists(rotated) && File.Exists(rotated + ".1") && File.Exists(rotated + ".2"),
+                "rotation keeps active file and numbered backups");
+            TestCheck.That(!File.Exists(rotated + ".3"), "rotation respects retained file count");
+            TestCheck.That(new FileInfo(rotated).Length <= 120 + 64 && new FileInfo(rotated + ".1").Length <= 120 + 64,
+                "rotated files stay near configured byte budget");
+        }
+        finally { if (Directory.Exists(rotationRoot)) TestFiles.DeleteDirectory(rotationRoot, true); }
+
+        string auditRoot = Path.Combine(Path.GetTempPath(), "gm-audit-rotate-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(auditRoot);
+            string auditPath = Path.Combine(auditRoot, "gm-audit.jsonl");
+            var audit = new DfoServer.Network.Management.GmAudit(auditPath, true, 512, 3);
+            for (int i = 0; i < 30; i++)
+                audit.Append(new DfoServer.Network.Management.GmAuditEntry(DateTimeOffset.Now, "op", "test", "acct/" + i, "cmd", true, "", "", "OK"));
+            TestCheck.That(File.Exists(auditPath) && File.Exists(auditPath + ".1"), "gm audit rotates and keeps newest entries readable");
+            TestCheck.That(!File.Exists(auditPath + ".4"), "gm audit keeps configured number of historical files");
+            var recentRows = audit.Recent(5);
+            TestCheck.That(recentRows.Length == 3 && recentRows[0].Target == "acct/29", "gm audit recent still returns newest entries after rotation");
+        }
+        finally { if (Directory.Exists(auditRoot)) TestFiles.DeleteDirectory(auditRoot, true); }
         Console.WriteLine($"PASS {TestCheck.Count - checks} buffered log assertions");
     }
 
