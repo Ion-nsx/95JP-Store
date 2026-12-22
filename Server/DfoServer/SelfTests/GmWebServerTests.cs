@@ -244,16 +244,20 @@ internal static partial class GmWebServerTests
         }
         foreach (string path in new[] { "/index.html", "/assets/app.js", "/assets/gm.css", "/assets/missing.js", "/assets/..%2Findex.html" })
             TestCheck.That((await http.GetAsync(path)).StatusCode == HttpStatusCode.NotFound, "旧静态入口均为404：" + path);
-        foreach (string path in new[] { "/gm/", "/gm/index.html", "/gm/app.js", "/gm/gm-api-adapter.js", "/gm/gm-ops.js", "/gm/request-state.js", "/gm/styles.css", "/gm/theme.css", "/gm/login.html", "/gm/login.js", "/gm/login.css" })
+        foreach (string path in new[] { "/gm/", "/gm/index.html", "/gm/app.js", "/gm/gm-api-adapter.js", "/gm/gm-ops.js", "/gm/gm-ops-social.js", "/gm/request-state.js", "/gm/styles.css", "/gm/theme.css", "/gm/login.html", "/gm/login.js", "/gm/login.css" })
             TestCheck.That((await http.GetAsync(path)).StatusCode == HttpStatusCode.OK, "只读 GM 页面与静态资源可直接打开：" + path);
         string gmPage = await (await http.GetAsync("/gm/")).Content.ReadAsStringAsync();
         string gmApp = await (await http.GetAsync("/gm/app.js")).Content.ReadAsStringAsync();
         string gmOps = await (await http.GetAsync("/gm/gm-ops.js")).Content.ReadAsStringAsync();
+        string gmSocial = await (await http.GetAsync("/gm/gm-ops-social.js")).Content.ReadAsStringAsync();
         TestCheck.That(gmPage.Contains("背包与装备") && gmPage.Contains("角色邮箱") &&
             gmApp.Contains("全服公告") && gmApp.Contains("发放物品") &&
             gmPage.Contains("账号管理") && gmPage.Contains("在线玩家") && gmPage.Contains("活动与配置") && gmPage.Contains("角色工具") &&
             gmOps.Contains("/api/account-support") && gmOps.Contains("/api/items/edit") && gmOps.Contains("/api/events/catalog") && gmOps.Contains("/api/raid-windows") &&
-            gmOps.Contains("/api/mail/gold") && gmOps.Contains("/api/characters/delete") && gmOps.Contains("/api/quick-items"),
+            gmOps.Contains("/api/mail/gold") && gmOps.Contains("/api/characters/delete") && gmOps.Contains("/api/quick-items") &&
+            gmPage.Contains("社交与进度") && gmPage.Contains("调试与支援兵") &&
+            gmSocial.Contains("/api/characters/social") && gmSocial.Contains("/api/characters/progress") && gmSocial.Contains("/api/characters/appearance") &&
+            gmSocial.Contains("/api/support-companions") && gmSocial.Contains("/api/debug") && gmSocial.Contains("/api/guild/create") && gmSocial.Contains("/api/marriage/create"),
             "GM 页面内置背包/邮箱入口与全服公告、发放物品表单，并接通账号/在线/活动配置/角色工具页面");
         TestCheck.That(gmApp.Contains("X-GM-Request") || gmApp.Contains("GmApi.grantItem"),
             "GM 页面脚本接通写操作适配层");
@@ -261,7 +265,7 @@ internal static partial class GmWebServerTests
             TestCheck.That((await http.GetAsync(path)).StatusCode == HttpStatusCode.NotFound, "GM 静态只允许内嵌白名单文件：" + path);
         string[] embeddedPages = ["DfoServer.GmWeb.recharge.html", "DfoServer.GmWeb.client.includeImg.htm",
             "DfoServer.GmWeb.client.includeImg_bg.png", "DfoServer.GmWeb.client.banner_top.jpg",
-            "DfoServer.GmWeb.gm.index.html", "DfoServer.GmWeb.gm.app.js", "DfoServer.GmWeb.gm.gm-api-adapter.js", "DfoServer.GmWeb.gm.gm-ops.js",
+            "DfoServer.GmWeb.gm.index.html", "DfoServer.GmWeb.gm.app.js", "DfoServer.GmWeb.gm.gm-api-adapter.js", "DfoServer.GmWeb.gm.gm-ops.js", "DfoServer.GmWeb.gm.gm-ops-social.js",
             "DfoServer.GmWeb.gm.request-state.js", "DfoServer.GmWeb.gm.styles.css", "DfoServer.GmWeb.gm.workbench.css",
             "DfoServer.GmWeb.gm.polish.css", "DfoServer.GmWeb.gm.theme.css",
             "DfoServer.GmWeb.gm.login.html", "DfoServer.GmWeb.gm.login.js", "DfoServer.GmWeb.gm.login.css"];

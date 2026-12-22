@@ -5,7 +5,7 @@ const $ = selector => document.querySelector(selector);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const rarityNames = ["普通", "高级", "稀有", "神器", "史诗", "勇者", "传说", "神话"];
 
-const PAGES = { overview: "角色概览", catalog: "物品资源库", inventory: "背包与装备", mailbox: "角色邮箱", quests: "任务管理", career: "职业与技能", accounts: "账号管理", online: "在线玩家", events: "活动与配置", tools: "角色工具", audit: "操作记录" };
+const PAGES = { overview: "角色概览", catalog: "物品资源库", inventory: "背包与装备", mailbox: "角色邮箱", quests: "任务管理", career: "职业与技能", accounts: "账号管理", online: "在线玩家", events: "活动与配置", tools: "角色工具", social: "社交与进度", debug: "调试与支援兵", audit: "操作记录" };
 let page = "overview";
 let status = null;
 let accountRows = [];
@@ -205,7 +205,7 @@ function panel(title, body, refreshable = true) {
 }
 
 function emptyPanel(message) {
-  return panel("请选择角色", `<p>${esc(message || "请选择账号与角色后开始管理。")}</p><p class="notice">账号、角色、物品检索、任务、职业、背包与邮箱、账号管理、在线玩家、活动与配置、角色工具已经接通；试衣间、外观、公会/婚姻、荣誉/决斗和调试开关等高级项暂未单列页面。</p>`);
+  return panel("请选择角色", `<p>${esc(message || "请选择账号与角色后开始管理。")}</p><p class="notice">账号、角色、物品检索、任务、职业、背包与邮箱、账号管理、在线玩家、活动与配置、角色工具、社交与进度、调试与支援兵均已接通；试衣间（纸娃娃合成预览）暂未单列页面。</p>`);
 }
 
 function mapPanel() {
@@ -385,7 +385,7 @@ function renderOverview() {
     ${walletPanel(value)}
     ${statsPanel(value)}
     ${panel("角色摘要", `<p class="notice">${esc(value.summary || "没有读到 account show 摘要。")}</p><p class="muted">位置 ${esc(parsed.position || "-")} · 剧情进度 ${number(parsed.story)}</p>`)}
-    ${panel("高级项（暂未单列页面）", `<ul class="gm-off-list"><li>试衣间（外观合成 / 纸娃娃）</li><li>公会、婚姻、荣誉 / 决斗与角色外观管理</li><li>高级物品筛选 / 词条编辑、礼包套装邮件</li><li>调试开关与支援兵全局配置</li></ul><p class="notice">账号管理、在线玩家、背包/邮箱写操作、活动/配置/团本时段与角色工具已接入侧栏；以上项目保持暂未提供专门页面。</p>`, false)}
+    ${panel("尚未单列页面", `<ul class="gm-off-list"><li>试衣间：纸娃娃合成预览（后端 /portrait 可读，前端未做试穿工作台）</li><li>高级物品筛选：词条 / 期限 / 技能职业等组合筛选</li><li>礼包套装邮件：/api/mail/set 与 /api/direct/set</li><li>账号钱包汇总之外的货币账户明细批量操作</li></ul><p class="notice">侧栏已接通账号管理、在线玩家、活动与配置、角色工具、社交与进度、调试与支援兵；背包/邮箱写操作在对应页面内。</p>`, false)}
     ${mapPanel()}`;
   bindOverviewForms(value);
 }
@@ -1342,20 +1342,20 @@ function bindShell() {
       await loadAccounts();
       await refreshActiveReadView();
       render();
-      if (page === "tools" && window.GmOps) await window.GmOps.refresh(page);
+      if (window.GmOps && window.GmOps.pages.includes(page)) await window.GmOps.refresh(page);
     });
   };
   $("#accounts").onchange = () => run(async () => {
     await loadCharacters();
     await refreshActiveReadView();
     render();
-    if (page === "tools" && window.GmOps) await window.GmOps.refresh(page);
+    if (window.GmOps && window.GmOps.pages.includes(page)) await window.GmOps.refresh(page);
   });
   $("#characters").onchange = () => run(async () => {
     await loadDetail();
     await refreshActiveReadView();
     render();
-    if (page === "tools" && window.GmOps) await window.GmOps.refresh(page);
+    if (window.GmOps && window.GmOps.pages.includes(page)) await window.GmOps.refresh(page);
   });
   $("#refresh").onclick = () => run(refreshCurrent);
   $("#syncNow").onclick = () => run(refreshCurrent);
