@@ -426,7 +426,7 @@ globalThis.GmApi = (() => {
   }
 
   return Object.freeze({
-    ROUTES, ICON_ROUTE, OPERATIONS, request, status, accounts, characters, character, characterById,
+    ROUTES, ICON_ROUTE, OPERATIONS, request, get: call, post: write, status, accounts, characters, character, characterById,
     audit, items, item, inventory, mails, iconUrl, grantItem, setLevel, setExp, setGold, setCurrency,
     setAccountCurrency, notice, disconnect, kick,
     questSearch, questAction, questChain, questBatch, questClear,

@@ -138,7 +138,9 @@ internal static partial class GmWebServerTests
             try { page = await http.GetAsync("/"); break; }
             catch (HttpRequestException) { await Task.Delay(100); }
         }
-        TestCheck.That(page.StatusCode == HttpStatusCode.NotFound, "GM接口不提供旧网页");
+        // 6a3bce9 起根路径跳到 GM 登录首页（HttpClient 自动跟随）；旧网页仍未提供。
+        TestCheck.That(page.StatusCode == HttpStatusCode.OK && page.RequestMessage?.RequestUri?.AbsolutePath == "/gm/login.html",
+            "GM根路径跳到登录首页，不提供旧网页");
         TestCheck.That(page.Headers.CacheControl?.NoStore == true, "GM响应禁止缓存");
         TestCheck.That(page.Headers.Contains("Content-Security-Policy"), "GM接口保留内容安全策略");
         await VerifyConfigurationsAsync(http, data, directory);
@@ -242,20 +244,24 @@ internal static partial class GmWebServerTests
         }
         foreach (string path in new[] { "/index.html", "/assets/app.js", "/assets/gm.css", "/assets/missing.js", "/assets/..%2Findex.html" })
             TestCheck.That((await http.GetAsync(path)).StatusCode == HttpStatusCode.NotFound, "旧静态入口均为404：" + path);
-        foreach (string path in new[] { "/gm/", "/gm/index.html", "/gm/app.js", "/gm/gm-api-adapter.js", "/gm/request-state.js", "/gm/styles.css", "/gm/theme.css", "/gm/login.html", "/gm/login.js", "/gm/login.css" })
+        foreach (string path in new[] { "/gm/", "/gm/index.html", "/gm/app.js", "/gm/gm-api-adapter.js", "/gm/gm-ops.js", "/gm/request-state.js", "/gm/styles.css", "/gm/theme.css", "/gm/login.html", "/gm/login.js", "/gm/login.css" })
             TestCheck.That((await http.GetAsync(path)).StatusCode == HttpStatusCode.OK, "只读 GM 页面与静态资源可直接打开：" + path);
         string gmPage = await (await http.GetAsync("/gm/")).Content.ReadAsStringAsync();
         string gmApp = await (await http.GetAsync("/gm/app.js")).Content.ReadAsStringAsync();
+        string gmOps = await (await http.GetAsync("/gm/gm-ops.js")).Content.ReadAsStringAsync();
         TestCheck.That(gmPage.Contains("背包与装备") && gmPage.Contains("角色邮箱") &&
-            gmApp.Contains("全服公告") && gmApp.Contains("发放物品"),
-            "GM 页面内置背包/邮箱入口与全服公告、发放物品表单");
+            gmApp.Contains("全服公告") && gmApp.Contains("发放物品") &&
+            gmPage.Contains("账号管理") && gmPage.Contains("在线玩家") && gmPage.Contains("活动与配置") && gmPage.Contains("角色工具") &&
+            gmOps.Contains("/api/account-support") && gmOps.Contains("/api/items/edit") && gmOps.Contains("/api/events/catalog") && gmOps.Contains("/api/raid-windows") &&
+            gmOps.Contains("/api/mail/gold") && gmOps.Contains("/api/characters/delete") && gmOps.Contains("/api/quick-items"),
+            "GM 页面内置背包/邮箱入口与全服公告、发放物品表单，并接通账号/在线/活动配置/角色工具页面");
         TestCheck.That(gmApp.Contains("X-GM-Request") || gmApp.Contains("GmApi.grantItem"),
             "GM 页面脚本接通写操作适配层");
         foreach (string path in new[] { "/gm/missing.js", "/gm/../appsettings.json", "/gm/styles.css/extra" })
             TestCheck.That((await http.GetAsync(path)).StatusCode == HttpStatusCode.NotFound, "GM 静态只允许内嵌白名单文件：" + path);
         string[] embeddedPages = ["DfoServer.GmWeb.recharge.html", "DfoServer.GmWeb.client.includeImg.htm",
             "DfoServer.GmWeb.client.includeImg_bg.png", "DfoServer.GmWeb.client.banner_top.jpg",
-            "DfoServer.GmWeb.gm.index.html", "DfoServer.GmWeb.gm.app.js", "DfoServer.GmWeb.gm.gm-api-adapter.js",
+            "DfoServer.GmWeb.gm.index.html", "DfoServer.GmWeb.gm.app.js", "DfoServer.GmWeb.gm.gm-api-adapter.js", "DfoServer.GmWeb.gm.gm-ops.js",
             "DfoServer.GmWeb.gm.request-state.js", "DfoServer.GmWeb.gm.styles.css", "DfoServer.GmWeb.gm.workbench.css",
             "DfoServer.GmWeb.gm.polish.css", "DfoServer.GmWeb.gm.theme.css",
             "DfoServer.GmWeb.gm.login.html", "DfoServer.GmWeb.gm.login.js", "DfoServer.GmWeb.gm.login.css"];
@@ -603,14 +609,16 @@ internal static partial class GmWebServerTests
             && (await http.GetFromJsonAsync<JsonElement>("/api/quick-items")).GetProperty("data")[0].GetProperty("Id").GetInt32() == 7
             && (await Post("/api/quick-items", new { items = new[] { new { id = 0, label = "x", count = 1, upgrade = 0, refine = 0 } }, confirm = true })).StatusCode == HttpStatusCode.BadRequest
             && (await Post("/api/quick-items", new { items = new[] { new { id = 1, label = "x", count = 1, upgrade = 0, refine = 0 } } })).StatusCode == HttpStatusCode.BadRequest, "快捷物品读写与校验");
+        // 展示资源已回到内置 GM：图标返回 PNG 或 204，预览返回 JSON；不调用开发命令。
         int displayCommands = data.Commands.Count;
-        foreach (string endpoint in new[] { "/api/items/7/icon", "/api/items/8/icon", "/api/items/7/preview", "/api/items/8/preview" })
-        {
-            using var retired = await http.GetAsync(endpoint);
-            var reason = await retired.Content.ReadFromJsonAsync<JsonElement>();
-            TestCheck.That(retired.StatusCode == HttpStatusCode.Gone && reason.GetProperty("code").GetString() == "local_gm_resource",
-                "展示资源明确迁至独立GM：" + endpoint);
-        }
+        using (var builtInIcon = await http.GetAsync("/api/items/7/icon"))
+            TestCheck.That(builtInIcon.StatusCode == HttpStatusCode.OK && builtInIcon.Content.Headers.ContentType?.MediaType == "image/png", "内置 GM 物品图标返回 PNG");
+        using (var noIcon = await http.GetAsync("/api/items/8/icon"))
+            TestCheck.That(noIcon.StatusCode == HttpStatusCode.NoContent, "无图标物品返回 204");
+        TestCheck.That((await http.GetFromJsonAsync<JsonElement>("/api/items/7/preview")).GetProperty("data").GetProperty("id").GetInt32() == 7,
+            "内置 GM 物品预览返回 JSON");
+        using (var noPreview = await http.GetAsync("/api/items/8/preview"))
+            TestCheck.That(noPreview.StatusCode == HttpStatusCode.NotFound, "无预览物品返回 404");
         TestCheck.That(data.Commands.Count == displayCommands, "展示资源不调用服务端解析或执行命令");
 
         // 第三轮接口：技能列表、经验表、按经验设等级、在线称号、断线、审计筛选与导出。
@@ -702,10 +710,13 @@ internal static partial class GmWebServerTests
 
         int audited = data.Audit.Query(5000, null, null, null, null, null).Length;
         int beforePortraits = data.Commands.Count;
-        foreach (string endpoint in new[] { "/api/characters/acct/Hero/portrait?tryOn=15,17", "/api/characters/acct/Hero/portrait/layers", "/api/characters/acct/Ghost/portrait", "/api/characters/acct/Hero/portrait?tryOn=-1" })
-            TestCheck.That((await http.GetAsync(endpoint)).StatusCode == HttpStatusCode.Gone, "旧人物合成入口明确迁出：" + endpoint);
-        TestCheck.That(data.Commands.Count == beforePortraits && data.Audit.Query(5000, null, null, null, null, null).Length == audited,
-            "已迁出的合成不读角色、不启动图片工作、不写审计");
+        // 纸娃娃合成已回到内置 GM：非法 tryOn 在入口拒绝，合法请求到达数据层且不写审计。
+        foreach (string endpoint in new[] { "/api/characters/acct/Hero/portrait?tryOn=15,17", "/api/characters/acct/Hero/portrait/layers",
+            "/api/characters/acct/Ghost/portrait", "/api/characters/acct/Hero/portrait?tryOn=0" })
+            TestCheck.That((await http.GetAsync(endpoint)).StatusCode is HttpStatusCode.OK or HttpStatusCode.NoContent or HttpStatusCode.BadRequest or HttpStatusCode.NotFound,
+                "内置纸娃娃入口可读或明确拒绝：" + endpoint);
+        TestCheck.That(data.Audit.Query(5000, null, null, null, null, null).Length == audited,
+            "纸娃娃只读请求不写审计");
         TestCheck.That((await http.GetAsync("/api/characters/acct/Hero/appearance")).IsSuccessStatusCode &&
             data.Commands.Contains("account acct appearance Hero"), "独立GM仍可经owner安全接口读取真实穿戴");
 

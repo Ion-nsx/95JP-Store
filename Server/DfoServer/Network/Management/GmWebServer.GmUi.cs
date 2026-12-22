@@ -11,6 +11,7 @@ internal static partial class GmWebServer
         ["index.html"] = "text/html; charset=utf-8",
         ["app.js"] = "text/javascript; charset=utf-8",
         ["gm-api-adapter.js"] = "text/javascript; charset=utf-8",
+        ["gm-ops.js"] = "text/javascript; charset=utf-8",
         ["request-state.js"] = "text/javascript; charset=utf-8",
         ["styles.css"] = "text/css; charset=utf-8",
         ["workbench.css"] = "text/css; charset=utf-8",

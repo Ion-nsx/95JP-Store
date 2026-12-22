@@ -5,7 +5,7 @@ const $ = selector => document.querySelector(selector);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const rarityNames = ["普通", "高级", "稀有", "神器", "史诗", "勇者", "传说", "神话"];
 
-const PAGES = { overview: "角色概览", catalog: "物品资源库", inventory: "背包与装备", mailbox: "角色邮箱", quests: "任务管理", career: "职业与技能", audit: "操作记录" };
+const PAGES = { overview: "角色概览", catalog: "物品资源库", inventory: "背包与装备", mailbox: "角色邮箱", quests: "任务管理", career: "职业与技能", accounts: "账号管理", online: "在线玩家", events: "活动与配置", tools: "角色工具", audit: "操作记录" };
 let page = "overview";
 let status = null;
 let accountRows = [];
@@ -205,7 +205,7 @@ function panel(title, body, refreshable = true) {
 }
 
 function emptyPanel(message) {
-  return panel("请选择角色", `<p>${esc(message || "请选择账号与角色后开始管理。")}</p><p class="notice">账号、角色、物品检索、操作记录、背包与邮箱已经接通；选中角色后可执行发物品、等级/经验、金币/货币、全服公告与踢下线。职业/装备编辑、任务、试衣间仍未接通。</p>`);
+  return panel("请选择角色", `<p>${esc(message || "请选择账号与角色后开始管理。")}</p><p class="notice">账号、角色、物品检索、任务、职业、背包与邮箱、账号管理、在线玩家、活动与配置、角色工具已经接通；试衣间、外观、公会/婚姻、荣誉/决斗和调试开关等高级项暂未单列页面。</p>`);
 }
 
 function mapPanel() {
@@ -385,7 +385,7 @@ function renderOverview() {
     ${walletPanel(value)}
     ${statsPanel(value)}
     ${panel("角色摘要", `<p class="notice">${esc(value.summary || "没有读到 account show 摘要。")}</p><p class="muted">位置 ${esc(parsed.position || "-")} · 剧情进度 ${number(parsed.story)}</p>`)}
-    ${panel("仍未接通", `<ul class="gm-off-list"><li>职业/觉醒编辑、装备槽与装备属性工作台</li><li>物品改造/词条编辑、删除物品、清空容器</li><li>任务与称号批处理、试衣间</li><li>活动开关、运行配置、团本时段</li></ul><p class="notice">本批只接通发物品、等级/经验、金币/货币、全服公告、踢下线与背包/邮箱只读视图；以上入口保持灰显。</p>`, false)}
+    ${panel("高级项（暂未单列页面）", `<ul class="gm-off-list"><li>试衣间（外观合成 / 纸娃娃）</li><li>公会、婚姻、荣誉 / 决斗与角色外观管理</li><li>高级物品筛选 / 词条编辑、礼包套装邮件</li><li>调试开关与支援兵全局配置</li></ul><p class="notice">账号管理、在线玩家、背包/邮箱写操作、活动/配置/团本时段与角色工具已接入侧栏；以上项目保持暂未提供专门页面。</p>`, false)}
     ${mapPanel()}`;
   bindOverviewForms(value);
 }
@@ -748,15 +748,17 @@ function renderInventory() {
           : `<div class="table-wrap"><table class="inventory-table"><thead><tr><th>位置</th><th>物品</th><th>数量</th><th>强化 / 锻造</th><th>增幅</th><th>期限</th><th>状态</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   $("#content").innerHTML = `
     <div class="catalog-banner">
-      <div><p class="eyebrow">INVENTORY</p><h2>背包与装备</h2><p>只读视图：GET /api/characters/{account}/{name}/inventory；发放物品后自动刷新。</p></div>
+      <div><p class="eyebrow">INVENTORY</p><h2>背包与装备</h2><p>背包列表来自 GET /api/characters/{account}/{name}/inventory；下方可删除、清空或编辑物品，发放后自动刷新。</p></div>
       <span class="library-count">${number(items.length)}<small>件物品</small></span>
     </div>
-    ${panel("背包物品", `${data ? `<p class="notice">金币 ${number(data.gold)} · 复活币 ${number(data.reviveCoins)} · 胜利点数 ${number(data.winPoints)} · 背包扩展 ${number(data.expansion)} · 仓库容量 ${number(data.cargoCapacity)}</p>` : ""}${body}`)}`;
+    ${panel("背包物品", `${data ? `<p class="notice">金币 ${number(data.gold)} · 复活币 ${number(data.reviveCoins)} · 胜利点数 ${number(data.winPoints)} · 背包扩展 ${number(data.expansion)} · 仓库容量 ${number(data.cargoCapacity)}</p>` : ""}${body}`)}
+    ${window.GmOps ? window.GmOps.inventoryExtraPanel(data) : ""}`;
   document.querySelectorAll("#content .table-icon img").forEach(image => image.addEventListener("error", () => {
     image.hidden = true;
     const placeholder = image.nextElementSibling;
     if (placeholder) placeholder.hidden = false;
   }, { once: true }));
+  if (window.GmOps && data) window.GmOps.bindInventoryExtra(data);
 }
 
 function renderMailbox() {
@@ -791,10 +793,12 @@ function renderMailbox() {
           : `<div class="table-wrap"><table class="mail-table"><thead><tr><th>发件人</th><th>内容</th><th>附件</th><th>金币</th><th>时间</th><th>状态</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   $("#content").innerHTML = `
     <div class="catalog-banner">
-      <div><p class="eyebrow">MAILBOX</p><h2>角色邮箱</h2><p>只读视图：GET /api/characters/{account}/{name}/mails；邮件发放后自动刷新。</p></div>
+      <div><p class="eyebrow">MAILBOX</p><h2>角色邮箱</h2><p>邮件列表来自 GET /api/characters/{account}/{name}/mails；下方可发金币邮件与删除邮件，发放后自动刷新。</p></div>
       <span class="library-count">${number(mails.length)}<small>封邮件</small></span>
     </div>
-    ${panel("邮件列表", `${data && data.notLoaded ? `<p class="notice">服务端还有 ${number(data.notLoaded)} 封未加载的邮件。</p>` : ""}${body}`)}`;
+    ${panel("邮件列表", `${data && data.notLoaded ? `<p class="notice">服务端还有 ${number(data.notLoaded)} 封未加载的邮件。</p>` : ""}${body}`)}
+    ${window.GmOps ? window.GmOps.mailExtraPanel(data) : ""}`;
+  if (window.GmOps && data) window.GmOps.bindMailExtra(data);
 }
 
 async function loadInventory(force = false) {
@@ -1255,6 +1259,7 @@ function render() {
   else if (page === "mailbox") renderMailbox();
   else if (page === "quests") renderQuests();
   else if (page === "career") renderCareer();
+  else if (window.GmOps && window.GmOps.pages.includes(page)) window.GmOps.render(page);
   else renderOverview();
 }
 
@@ -1283,12 +1288,19 @@ async function switchPage(next) {
   } else if (page === "career") {
     render();
     await loadCareer();
+  } else if (window.GmOps && window.GmOps.pages.includes(page)) {
+    render();
+    await window.GmOps.enter(page);
   } else render();
 }
 
 async function refreshCurrent() {
   feedback("");
   await loadStatus();
+  if (window.GmOps && window.GmOps.pages.includes(page)) {
+    await window.GmOps.refresh(page);
+    return;
+  }
   if (page === "catalog") {
     await searchItems(catalog.searched ? catalog.offset : 0);
     return;
@@ -1326,10 +1338,25 @@ function bindShell() {
   });
   $("#accountSearchForm").onsubmit = event => {
     event.preventDefault();
-    run(async () => { await loadAccounts(); await refreshActiveReadView(); render(); });
+    run(async () => {
+      await loadAccounts();
+      await refreshActiveReadView();
+      render();
+      if (page === "tools" && window.GmOps) await window.GmOps.refresh(page);
+    });
   };
-  $("#accounts").onchange = () => run(async () => { await loadCharacters(); await refreshActiveReadView(); render(); });
-  $("#characters").onchange = () => run(async () => { await loadDetail(); await refreshActiveReadView(); render(); });
+  $("#accounts").onchange = () => run(async () => {
+    await loadCharacters();
+    await refreshActiveReadView();
+    render();
+    if (page === "tools" && window.GmOps) await window.GmOps.refresh(page);
+  });
+  $("#characters").onchange = () => run(async () => {
+    await loadDetail();
+    await refreshActiveReadView();
+    render();
+    if (page === "tools" && window.GmOps) await window.GmOps.refresh(page);
+  });
   $("#refresh").onclick = () => run(refreshCurrent);
   $("#syncNow").onclick = () => run(refreshCurrent);
   $("#floatingRefresh").onclick = () => run(refreshCurrent);

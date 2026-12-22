@@ -1615,3 +1615,20 @@ dialog p:not(.eyebrow) {
 @media (max-width: 1200px) { .catalog-layout { grid-template-columns: minmax(0, 1fr); } .cart { position: static; } .activity-layout { grid-template-columns: 1fr; } }
 @media (max-width: 850px) { .workspace { grid-template-columns: 165px minmax(0, 1fr); } .context-row { grid-template-columns: 1fr; } .selected-account { border-left: 0; padding-left: 0; } .catalog-fields { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .workspace { grid-template-columns: 1fr; } .feedback { flex-direction: column; } .catalog-search-row { flex-wrap: wrap; } .catalog-search-row > input { flex-basis: 100%; } .item-grid { grid-template-columns: 1fr; } }
+
+/* 运营扩展页：账号管理、在线玩家、活动与配置、角色工具 */
+.gm-ops-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gm-ops-checks { display: grid; gap: 6px; max-height: 260px; overflow: auto; margin: 10px 0; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+.gm-ops-checks .checkbox-label { margin: 0; align-items: flex-start; font-size: 12px; }
+.gm-ops-checks input { flex: 0 0 auto; margin-top: 2px; }
+.gm-ops-json { min-height: 220px; white-space: pre; tab-size: 2; font: 12px/1.55 Consolas, monospace; }
+.gm-ops-events { display: grid; gap: 12px; }
+.gm-ops-event { padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--input); }
+.gm-ops-event-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.gm-ops-event p { margin: 6px 0; }
+.gm-ops-subtle { color: var(--muted); font-size: 11px; }
+.gm-ops-schedule { margin-top: 8px; }
+.gm-ops-config, .gm-ops-raid { padding: 10px 0; border-top: 1px solid var(--border); }
+.gm-ops-config:first-child, .gm-ops-raid:first-child { padding-top: 0; border-top: 0; }
+.gm-ops-config h4, .gm-ops-raid h4 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gm-ops-raid input[data-op-raid-field="start"], .gm-ops-raid input[data-op-raid-field="end"] { width: 90px; }
