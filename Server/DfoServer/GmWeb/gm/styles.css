@@ -614,7 +614,6 @@ td .quiet{min-height:32px;height:32px;padding:0 12px;font-size:11.5px}
 
 /* 物品检索卡片 */
 .item-card{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:8px;min-width:0;padding:15px 14px 14px;border-radius:20px;background:var(--surface-container-low);transition:transform .3s var(--spring),background .2s,box-shadow .25s}
-.item-card::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--rarity,var(--outline-variant))}
 .item-card:hover{transform:translateY(-3px);background:var(--surface-container);box-shadow:var(--shadow-pop)}
 .item-card .item-top{display:flex;align-items:center;gap:10px;min-width:0}
 .item-card h3{font-family:var(--font);font-size:13px;font-weight:650;line-height:1.45;min-width:0;overflow-wrap:anywhere}
@@ -623,16 +622,16 @@ td .quiet{min-height:32px;height:32px;padding:0 12px;font-size:11.5px}
 .icon-frame img{max-width:40px;max-height:40px;object-fit:contain;image-rendering:pixelated}
 .icon-placeholder{font-size:10px;color:var(--on-surface-variant)}
 .item-id{font:500 11.5px var(--mono);color:var(--on-surface-variant);margin:0}
-.item-card .rarity-label{display:inline-flex;align-items:center;height:22px;padding:0 8px;margin-left:4px;border-radius:99px;background:var(--surface-container-high);font-size:10.5px;font-weight:650;color:var(--rarity,var(--on-surface-variant))}
+.item-card .rarity-label{display:inline-flex;align-items:center;height:22px;padding:0 8px;margin-left:4px;border-radius:99px;background:var(--rarity-bg,var(--surface-container-high));font-size:12px;font-weight:700;color:var(--rarity,var(--on-surface))}
 .item-card .quiet{width:100%;min-height:34px;height:34px;margin-top:auto;padding:0 12px;font-size:12px}
-.item-card.rarity-0{--rarity:var(--outline)}
-.item-card.rarity-1{--rarity:var(--info)}
-.item-card.rarity-2{--rarity:var(--primary)}
-.item-card.rarity-3{--rarity:var(--tertiary)}
-.item-card.rarity-4{--rarity:var(--warning)}
-.item-card.rarity-5{--rarity:var(--success)}
-.item-card.rarity-6{--rarity:var(--error)}
-.item-card.rarity-7{--rarity:var(--primary)}
+.item-card.rarity-0{--rarity:var(--on-surface-variant);--rarity-bg:var(--surface-container-high)}
+.item-card.rarity-1{--rarity:var(--on-info-container);--rarity-bg:var(--info-container)}
+.item-card.rarity-2{--rarity:var(--on-primary-container);--rarity-bg:var(--primary-container)}
+.item-card.rarity-3{--rarity:var(--on-tertiary-container);--rarity-bg:var(--tertiary-container)}
+.item-card.rarity-4{--rarity:var(--on-warning-container);--rarity-bg:var(--warning-container)}
+.item-card.rarity-5{--rarity:var(--on-success-container);--rarity-bg:var(--success-container)}
+.item-card.rarity-6{--rarity:var(--on-error-container);--rarity-bg:var(--error-container)}
+.item-card.rarity-7{--rarity:var(--on-primary);--rarity-bg:var(--primary)}
 
 /* 任务筛选 / 状态 / 前置 / 操作 */
 .quest-chip-row{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:8px 0}
