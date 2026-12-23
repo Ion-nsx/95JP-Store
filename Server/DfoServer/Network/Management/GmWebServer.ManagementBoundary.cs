@@ -74,7 +74,8 @@ internal static partial class GmWebServer
                 // 登录首页及其静态资源无需令牌；/api/session 自行校验请求体中的令牌。
                 bool loginAsset = tokenGate && HttpMethods.IsGet(context.Request.Method) &&
                     (context.Request.Path == "/" || context.Request.Path == "/gm/login.html" ||
-                     context.Request.Path == "/gm/login.js" || context.Request.Path == "/gm/login.css");
+                     context.Request.Path == "/gm/login.js" || context.Request.Path == "/gm/login.css" ||
+                     context.Request.Path == "/gm/theme.css");
                 bool sessionLogin = tokenGate && HttpMethods.IsPost(context.Request.Method) &&
                     context.Request.Path == "/api/session";
                 if (!sameMachine && !loginAsset && !sessionLogin)

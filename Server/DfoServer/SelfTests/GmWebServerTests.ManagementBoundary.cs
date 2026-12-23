@@ -89,6 +89,8 @@ internal static partial class GmWebServerTests
             "登录脚本无需令牌即可到达");
         await BoundaryResult(guarded, ManagementRequest("/gm/login.css", "GET", remote, publicAddress, gmPort), 200, true,
             "登录样式无需令牌即可到达");
+        await BoundaryResult(guarded, ManagementRequest("/gm/theme.css", "GET", remote, publicAddress, gmPort), 200, true,
+            "登录页引用的主题令牌样式无需令牌即可到达");
         await BoundaryResult(guarded, ManagementRequest("/", "GET", remote, publicAddress, gmPort), 200, true,
             "根路径无需令牌即可到达登录引导");
         var sessionLogin = ManagementRequest("/api/session", "POST", remote, publicAddress, gmPort);
