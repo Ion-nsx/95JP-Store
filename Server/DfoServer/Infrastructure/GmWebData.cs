@@ -17,7 +17,7 @@ internal sealed class GmWebData(ServerOptions options, DateTimeOffset startedAt,
     Func<CashShopPromotionCatalog>? promotions = null, CashShopPromotionConfiguration? promotionConfiguration = null,
     MonsterAiConfiguration? monsterAi = null, DungeonDropConfiguration? dropControl = null,
     GmAccountManagement? accountManagement = null, GmProgressManagement? progressManagement = null, GmSocialManagement? socialManagement = null,
-    RaidStartConfiguration? raidStartConfiguration = null, GmAppearanceManagement? appearanceManagement = null) : IGmWebData
+    RaidStartConfiguration? raidStartConfiguration = null, GmAppearanceManagement? appearanceManagement = null) : IGmWebData, IGmAutoWelfareStore
 {
     public GmAudit Audit => audit;
 
@@ -95,6 +95,24 @@ internal sealed class GmWebData(ServerOptions options, DateTimeOffset startedAt,
             string temp = QuickPath + ".tmp";
             File.WriteAllText(temp, json);
             File.Move(temp, QuickPath, true);
+        }
+    }
+
+    // 自动福利配置与发放记录：与 GM 审计一样放在数据目录，不写游戏存档；先写临时文件再原子替换。
+    string AutoWelfarePath => Path.Combine(options.DataDirectory, "gm-auto-welfare.json");
+    readonly object autoWelfareGate = new();
+    public string ReadAutoWelfare()
+    {
+        lock (autoWelfareGate) return File.Exists(AutoWelfarePath) ? File.ReadAllText(AutoWelfarePath) : "";
+    }
+    public void WriteAutoWelfare(string json)
+    {
+        lock (autoWelfareGate)
+        {
+            Directory.CreateDirectory(options.DataDirectory);
+            string temp = AutoWelfarePath + ".tmp";
+            File.WriteAllText(temp, json, new System.Text.UTF8Encoding(false));
+            File.Move(temp, AutoWelfarePath, true);
         }
     }
 

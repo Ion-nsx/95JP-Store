@@ -10,8 +10,17 @@ namespace DfoServer;
 
 internal static partial class GmWebServerTests
 {
-    sealed class FakeData(string audit) : IGmWebData
+    sealed class FakeData(string audit) : IGmWebData, IGmAutoWelfareStore
     {
+        internal GmWebAccount[] AccountRows = [new("acct", false, 3, 1)];
+        internal readonly Dictionary<string, GmWebCharacter[]> CharacterRows = new(StringComparer.Ordinal)
+        {
+            ["acct"] = [new(7, 0, "Hero", 1, 0, 50, 99, 4)]
+        };
+        internal string AutoWelfareStateJson = "";
+        public bool AutoWelfareBackgroundEnabled => false;
+        public string ReadAutoWelfare() => AutoWelfareStateJson;
+        public void WriteAutoWelfare(string json) => AutoWelfareStateJson = json;
         internal readonly Infrastructure.MonsterAiConfiguration MonsterAi = new(Path.GetDirectoryName(audit)!);
         internal readonly Infrastructure.DungeonDropConfiguration DropControl = new(Path.GetDirectoryName(audit)!);
         internal Infrastructure.RaidStartConfiguration? RaidStart;
@@ -58,8 +67,8 @@ internal static partial class GmWebServerTests
         public GmAudit Audit { get; } = new(audit);
         public GmWebStatus Status() => new(1, DateTimeOffset.UnixEpoch, 1, 2, 3, 4, "x.pvf", "data", 1);
         public OnlineCharacterView[] Online() => [new("acct", 7, "Hero", true, "Town", "Town")];
-        public GmWebAccount[] Accounts() => [new("acct", false, 3, 1)];
-        public GmWebCharacter[]? Characters(string account) => account == "acct" ? [new(7, 0, "Hero", 1, 0, 50, 99, 4)] : null;
+        public GmWebAccount[] Accounts() => AccountRows;
+        public GmWebCharacter[]? Characters(string account) => CharacterRows.TryGetValue(account, out var rows) ? rows : null;
         public string Command(string line)
         {
             Commands.Add(line);
@@ -87,8 +96,13 @@ internal static partial class GmWebServerTests
             if (line == "item-categories") return "OK {\"maxRefinement\":8,\"jobs\":[],\"categories\":[{\"equipment\":true,\"tag\":\"x\",\"count\":1,\"real\":1}],\"weaponSubs\":[],\"searchOptions\":[\"tags\"]}";
             if (line == "item-stat-counts") return "OK {\"ready\":false}";
             if (line == "index-status") return "OK {\"items\":true,\"quests\":true,\"attributes\":false}";
-            if (line.StartsWith("item-info ")) return "OK " + JsonSerializer.Serialize(new { id = int.Parse(line[10..]), name = "剑", kind = "Equipment",
-                minLevel = 1, rarity = 2, stackLimit = 1, stackable = false, upgradable = true, maxUpgrade = 31, amplifiable = true, refinable = false });
+            if (line.StartsWith("item-info "))
+            {
+                int itemId = int.Parse(line[10..]);
+                if (itemId == 999) return "ERR 道具不存在或资源无法解析：999";
+                return "OK " + JsonSerializer.Serialize(new { id = itemId, name = "剑", kind = "Equipment",
+                    minLevel = 1, rarity = 2, stackLimit = 1, stackable = false, upgradable = true, maxUpgrade = 31, amplifiable = true, refinable = false });
+            }
             if (line.Contains(" show ")) return "OK Hero id=7 level=" + (Commands.Count(c => c.StartsWith("account acct level Hero ", StringComparison.Ordinal)) == 0 ? 50 : 60);
             if (line.Contains(" gold ") && line.Contains("999")) return "ERR 金币失败";
             if (InGame && (line.Contains(" item-delete ") || line.Contains(" item-clear ") || line.Contains(" mail-delete ") || line.EndsWith(" direct"))) return "ERR 角色正在游戏中，客户端背包或邮箱不会即时刷新；请先回到选角再执行";
@@ -734,6 +748,9 @@ internal static partial class GmWebServerTests
             "纸娃娃只读请求不写审计");
         TestCheck.That((await http.GetAsync("/api/characters/acct/Hero/appearance")).IsSuccessStatusCode &&
             data.Commands.Contains("account acct appearance Hero"), "独立GM仍可经owner安全接口读取真实穿戴");
+
+        // 自动福利测试会追加审计与命令，放在所有审计计数断言之后，避免影响上面的审计测试。
+        await VerifyAutoWelfareAsync(http, data);
 
         var slowReaders = new List<TcpClient>();
         try

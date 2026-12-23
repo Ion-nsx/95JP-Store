@@ -1219,3 +1219,13 @@ button.is-pending,button[aria-busy="true"]{pointer-events:none;opacity:.62;curso
 .pill{font-size:12px}
 #content small{font-size:12px}
 .account-finder form button,.search-progress button{font-size:12px}
+
+/* 自动福利：配置表格里的 ID / 数量输入框 */
+#opWelfareItems input{height:34px;min-height:34px}
+#opWelfareItems td:first-child input{width:120px}
+#opWelfareItems td:nth-child(2) input{width:100px}
+@media (max-width:720px){
+  #opWelfareItems input{height:40px;min-height:40px}
+  #opWelfareItems td:first-child input{width:110px}
+  #opWelfareItems td:nth-child(2) input{width:90px}
+}

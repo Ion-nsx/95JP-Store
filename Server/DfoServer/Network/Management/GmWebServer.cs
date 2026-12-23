@@ -132,9 +132,15 @@ internal static partial class GmWebServer
             MapPacketQueries(app, capture, options, data.Status().StartedAt, packetRequests, stop, tokenGate);
         await app.StartAsync(stop);
         started?.Invoke();
+        var autoWelfareLoop = data is IGmAutoWelfareStore store && store.AutoWelfareBackgroundEnabled
+            ? RunAutoWelfareLoopAsync(data, store, stop) : Task.CompletedTask;
         try { await Task.Delay(Timeout.Infinite, stop); }
         catch (OperationCanceledException) { }
-        finally { await app.StopAsync(CancellationToken.None); }
+        finally
+        {
+            try { await autoWelfareLoop; } catch (OperationCanceledException) { }
+            await app.StopAsync(CancellationToken.None);
+        }
     }
 
     static readonly Regex Token = new(@"^[^\s\p{C}]{1,32}$", RegexOptions.Compiled);
@@ -158,6 +164,7 @@ internal static partial class GmWebServer
         MapQuestCareer(app, data);
         MapAvatar(app, data);
         MapConfigurations(app, data);
+        if (data is IGmAutoWelfareStore autoWelfareStore) MapAutoWelfare(app, data, autoWelfareStore);
         MapSession(app, gmToken);
         MapGmUi(app);
     }

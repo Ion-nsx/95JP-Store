@@ -14,7 +14,7 @@
   const state = {
     accounts: { rows: [], loading: false, error: "", selected: "", query: "", support: null, supportLoading: false, supportError: "" },
     online: { rows: [], loading: false, error: "" },
-    events: { tab: "events", loading: false, catalog: null, catalogError: "", promotions: null, promotionError: "", raids: null, raidError: "", configs: {}, configErrors: {} },
+    events: { tab: "events", loading: false, catalog: null, catalogError: "", promotions: null, promotionError: "", raids: null, raidError: "", configs: {}, configErrors: {}, welfare: null, welfareError: "" },
     tools: { loading: false, quick: null, quickError: "", adventure: null, adventureError: "" }
   };
 
@@ -535,9 +535,12 @@
       settle(GmApi.get("/api/events/catalog")),
       settle(GmApi.get("/api/events/promotions")),
       settle(GmApi.get("/api/raid-windows")),
-      ...CONFIG_NAMES.map(name => settle(GmApi.get("/api/configurations/" + enc(name))))
+      ...CONFIG_NAMES.map(name => settle(GmApi.get("/api/configurations/" + enc(name)))),
+      settle(GmApi.get("/api/auto-welfare"))
     ]);
-    const [catalog, promotions, raids, ...configs] = results;
+    const [catalog, promotions, raids, ...tail] = results;
+    const welfareResult = tail.pop();
+    const configs = tail;
     const events = state.events;
     if (catalog.error) events.catalogError = catalog.error.message;
     else { events.catalog = catalog.value; events.catalogError = ""; }
@@ -550,6 +553,8 @@
       if (item.error) { events.configErrors[name] = item.error.message; events.configs[name] = null; }
       else { events.configErrors[name] = ""; events.configs[name] = item.value ?? null; }
     });
+    if (welfareResult.error) { events.welfare = null; events.welfareError = welfareResult.error.message; }
+    else { events.welfare = welfareResult.value ?? null; events.welfareError = ""; }
   }
   async function enterEvents() {
     state.events.loading = true;
@@ -610,6 +615,10 @@
     const options = [1, 2, 3, 4, 5, 6, 7].map(day => `<option value="${day}"${day === weekday ? " selected" : ""}>周${"一二三四五六日"[day - 1]}</option>`).join("");
     return `<tr data-op-raid-row><td><select data-op-raid-field="weekday">${options}</select></td><td><input data-op-raid-field="start" maxlength="5" value="${esc(row.start || "00:00")}" placeholder="00:00"></td><td><input data-op-raid-field="end" maxlength="5" value="${esc(row.end || "24:00")}" placeholder="24:00"></td><td><button type="button" class="quiet" data-op-raid-remove>移除</button></td></tr>`;
   }
+  function welfareItemRowHtml(row) {
+    const item = row && typeof row === "object" ? row : {};
+    return `<tr data-welfare-row><td><input data-welfare-field="itemId" inputmode="numeric" maxlength="10" value="${item.itemId ? esc(item.itemId) : ""}" aria-label="物品 ID" placeholder="物品 ID"></td><td><input data-welfare-field="count" type="number" inputmode="numeric" min="1" max="99999" value="${item.count ? esc(item.count) : 1}" aria-label="数量"></td><td>${esc(item.name || "保存后校验")}</td><td><button type="button" class="quiet" data-welfare-remove>移除</button></td></tr>`;
+  }
   function renderEvents() {
     const content = document.querySelector("#content");
     if (!content) return;
@@ -621,6 +630,28 @@
     else if (events.catalogError) eventsBody = failure(events.catalogError);
     else if (!catalogEvents.length) eventsBody = '<p class="empty-cart">服务端没有已注册的活动。</p>';
     else eventsBody = `<div class="gm-ops-events">${catalogEvents.map(eventCard).join("")}</div>`;
+
+    const welfare = events.welfare;
+    let welfareBody;
+    if (events.welfareError) welfareBody = failure(events.welfareError);
+    else if (!welfare || typeof welfare !== "object") welfareBody = '<p class="empty-cart">尚未读取自动福利。</p>';
+    else {
+      const welfareItems = Array.isArray(welfare.items) ? welfare.items : [];
+      welfareBody = `<div class="gm-ops-config">
+        <h3>新角色自动福利 ${welfare.enabled ? '<span class="pill success">已开启</span>' : '<span class="pill">已关闭</span>'} <span class="pill">版本 ${esc(welfare.revision)}</span></h3>
+        <p class="gm-ops-subtle">开启后，新创建的角色会自动收到配置的物品邮件；只对开启后新建的角色生效，不追溯已有角色。发放记录持久化，后台每 5 秒检查一次。每项物品通过现有 GM 邮件通道单独发一封（发送者显示“开发GM”）。</p>
+        <form id="opWelfareForm">
+          <div class="form-grid">
+            <label class="checkbox-label"><input type="checkbox" id="opWelfareEnabled"${welfare.enabled ? " checked" : ""}><span>启用自动福利</span></label>
+            <label>发放范围<select id="opWelfareMode"><option value="perCharacter"${welfare.mode === "perCharacter" ? " selected" : ""}>每个新角色一次</option><option value="perAccount"${welfare.mode === "perAccount" ? " selected" : ""}>每个账号仅首个新角色一次</option></select></label>
+          </div>
+          <div class="table-wrap"><table><thead><tr><th>物品 ID</th><th>数量</th><th>物品</th><th>操作</th></tr></thead><tbody id="opWelfareItems">${welfareItems.map(welfareItemRowHtml).join("")}</tbody></table></div>
+          <div class="form-actions"><button type="button" class="quiet" id="opWelfareAddItem">添加物品</button><small>最多 10 种；装备数量 1–10，道具不超过堆叠上限。物品 ID 可在物品资源库中查找。</small></div>
+          <p class="gm-ops-subtle">已发放 ${fmt(welfare.deliveredCount)} 人次${welfare.lastGrant ? ` · 最近：${esc(welfare.lastGrant)}${welfare.lastGrantAt ? "（" + esc(secondsText(welfare.lastGrantAt)) + "）" : ""}` : ""}${welfare.lastError ? " · 最近错误：" + esc(welfare.lastError) : ""}</p>
+          <div class="form-actions"><button type="button" class="primary" id="opWelfareSave">保存自动福利设置</button></div>
+        </form>
+      </div>`;
+    }
 
     const promos = promotionList();
     const businesses = catalog && catalog.relatedBusiness && Array.isArray(catalog.relatedBusiness.businesses) ? catalog.relatedBusiness.businesses : [];
@@ -659,13 +690,14 @@
       <div class="form-actions"><small>时刻按 UTC+8；结束不含在时段内，结束可为 24:00。空数组表示该团本全关。</small><button type="button" class="primary" id="opRaidSave">保存团本时段</button></div>
     </div>`;
 
-    const tabKeys = ["events", "promo", "config", "raid"];
+    const tabKeys = ["events", "promo", "config", "raid", "welfare"];
     const currentTab = tabKeys.includes(events.tab) ? events.tab : "events";
     const tabs = [
       ["events", "活动开关", catalogEvents.length],
       ["promo", "礼包活动", promos.length],
       ["config", "运行配置", CONFIG_NAMES.length],
-      ["raid", "团本时段", Object.keys(RAID_LABELS).length]
+      ["raid", "团本时段", Object.keys(RAID_LABELS).length],
+      ["welfare", "自动福利", welfare && typeof welfare === "object" ? (welfare.enabled ? "开" : "关") : "—"]
     ];
     const tabBar = `<div class="tabs gm-ops-tabs" role="tablist" aria-label="活动与配置分区">${tabs.map(([key, label, count]) =>
       `<button type="button" role="tab" class="tab${key === currentTab ? " active" : ""}" id="opEventsTab-${key}" aria-selected="${key === currentTab}" aria-controls="opEventsPane-${key}" tabindex="${key === currentTab ? "0" : "-1"}" data-op-events-tab="${key}">${label}<span class="count">${count}</span></button>`).join("")}</div>`;
@@ -675,7 +707,8 @@
       + pane("events", "活动总览", eventsBody)
       + pane("promo", "礼包活动", promoBody)
       + pane("config", "运行配置", configBody)
-      + pane("raid", "团本每周入场时段", raidBody);
+      + pane("raid", "团本每周入场时段", raidBody)
+      + pane("welfare", "自动福利", welfareBody);
     bindEvents();
   }
   function bindEvents() {
@@ -760,6 +793,47 @@
       await loadEventsView();
       render();
     })));
+    const welfareForm = document.querySelector("#opWelfareForm");
+    if (welfareForm) {
+      const welfareItems = document.querySelector("#opWelfareItems");
+      const addWelfare = document.querySelector("#opWelfareAddItem");
+      if (addWelfare) addWelfare.addEventListener("click", () => {
+        if (!welfareItems) return;
+        if (welfareItems.querySelectorAll("tr").length >= 10) { feedback("自动福利最多配置 10 种物品。", true); return; }
+        welfareItems.insertAdjacentHTML("beforeend", welfareItemRowHtml({}));
+      });
+      if (welfareItems) welfareItems.addEventListener("click", event => {
+        const remove = event.target.closest("[data-welfare-remove]");
+        if (!remove) return;
+        const row = remove.closest("tr");
+        if (row) row.remove();
+      });
+      const welfareSave = document.querySelector("#opWelfareSave");
+      if (welfareSave) welfareSave.addEventListener("click", () => run(async () => {
+        const current = state.events.welfare;
+        if (!current || typeof current !== "object") return;
+        const enabled = Boolean(document.querySelector("#opWelfareEnabled") && document.querySelector("#opWelfareEnabled").checked);
+        const mode = (document.querySelector("#opWelfareMode") || {}).value || "perCharacter";
+        const items = [...document.querySelectorAll("#opWelfareItems tr")].map(row => ({
+          itemId: Number((row.querySelector('[data-welfare-field="itemId"]') || {}).value),
+          count: Number((row.querySelector('[data-welfare-field="count"]') || {}).value)
+        }));
+        if (items.some(item => !Number.isSafeInteger(item.itemId) || item.itemId <= 0 || !Number.isSafeInteger(item.count) || item.count <= 0)) {
+          feedback("请填写有效的物品 ID 和数量（正整数）。", true); return;
+        }
+        if (enabled && !items.length) { feedback("启用自动福利前至少配置一种物品。", true); return; }
+        const lines = [
+          `${enabled ? "开启" : "关闭"}自动福利；发放范围：${mode === "perAccount" ? "每个账号仅首个新角色一次" : "每个新角色一次"}。`,
+          `物品：${items.length ? items.map(item => `#${item.itemId} × ${item.count}`).join("、") : "无"}。`,
+          "只对开启后新建的角色生效；已发放记录会被保留，重启或重复扫描不会重复发放。"
+        ];
+        if (!await confirmAction(lines)) return;
+        const result = await GmApi.post("/api/auto-welfare", { expectedRevision: current.revision, enabled, mode, items });
+        reportSuccess("自动福利设置已保存", result);
+        await loadEventsView();
+        render();
+      }));
+    }
     const editor = document.querySelector("#opRaidEditor");
     if (editor) editor.addEventListener("click", event => {
       const add = event.target.closest("[data-op-raid-add]");
