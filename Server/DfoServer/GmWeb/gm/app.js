@@ -34,6 +34,13 @@ const formState = {
   ampAttribute: "无增幅", ampLevel: "0"
 };
 
+// 发放清单（多选物品批量发放）：只存在浏览器本地；发送时再按当前账号/角色复核。
+let grantCart = [];
+let grantCartMode = "direct";
+let grantCartReturnFocus = null;
+const GRANT_CART_KEY = "gm100.grantCart.v1";
+const GRANT_CART_LIMIT = 100;
+
 const number = value => Number(value || 0).toLocaleString("zh-CN");
 const shortPath = value => String(value || "").split(/[\\/]/).filter(Boolean).slice(-2).join("/");
 const clock = () => new Date().toLocaleTimeString("zh-CN", { hour12: false });
@@ -213,6 +220,7 @@ async function loadDetail(emptyMessage) {
     inventoryView = { key: "", data: null, loading: false, error: "" };
     mailboxView = { key: "", data: null, loading: false, error: "" };
     $("#recipientDetails").textContent = emptyMessage || "此账号尚未创建角色。";
+    syncGrantCartUi();
     return;
   }
   detail = await GmApi.characterById(id);
@@ -230,6 +238,7 @@ async function loadDetail(emptyMessage) {
     careerDirty = true;
   }
   $("#recipientDetails").textContent = `当前角色 #${value.id} · ${value.account} / ${value.name} · Lv.${value.level} · 版本 ${value.revision} · 可执行 GM 写操作`;
+  syncGrantCartUi();
 }
 
 async function reloadCharacter() {
@@ -242,6 +251,7 @@ async function reloadCharacter() {
   const option = [...$("#characters").options].find(row => row.value === String(value.id));
   if (option) option.textContent = `${value.name} · Lv.${value.level}`;
   $("#recipientDetails").textContent = `当前角色 #${value.id} · ${value.account} / ${value.name} · Lv.${value.level} · 版本 ${value.revision} · 可执行 GM 写操作`;
+  syncGrantCartUi();
   render();
 }
 
@@ -325,7 +335,7 @@ function grantPanel(value) {
     <p id="grantHint" class="notice" hidden></p>
     <div class="form-actions">
       <small>普通装备强化 0–31、增幅等级 0–31（选属性后 1–31）；工会勋章强化 0–20 且不能增幅。物品名称与图标来自物品检索/详情接口；直接入包由服务端拒绝在线角色，邮件发送不要求小退。</small>
-      <div><button type="button" id="grantLookup" class="quiet">校验物品</button> <button class="primary" type="submit">发放物品</button></div>
+      <div><button type="button" id="grantCartButton" class="quiet">发放清单 <span data-cart-count-label>0</span></button><button type="button" id="grantLookup" class="quiet">校验物品</button><button class="primary" type="submit">发放物品</button></div>
     </div>
   </form>`);
 }
@@ -691,7 +701,10 @@ function itemCards() {
     <p class="item-id">#${item.id}</p>
     <p>${item.kind === "equipment" ? "装备" : "道具"} · Lv.${esc(item.level)} <span class="rarity-label">${esc(rarityNames[item.rarity] || "特殊")}</span></p>
     <p class="muted">${esc(item.subcategoryName || item.categoryName || "未分类")}</p>
-    <button type="button" class="quiet" data-grant="${item.id}" title="带入发放表单">选为发放物品</button>
+    <div class="item-actions">
+      <button type="button" class="quiet${grantCartHas(item.id) ? " in-cart" : ""}" data-grant="${item.id}" aria-pressed="${grantCartHas(item.id)}" title="${grantCartHas(item.id) ? "已在发放清单，点击查看" : "加入发放清单"}">${grantCartHas(item.id) ? "已在清单" : "加入清单"}</button>
+      <button type="button" class="quiet item-tune" data-tune="${item.id}" title="带入高级发放表单（强化/锻造/增幅）" aria-label="将 ${esc(item.name || "物品 #" + item.id)} 带入高级发放表单"><svg class="ico" aria-hidden="true"><use href="#i-tools"></use></svg></button>
+    </div>
   </article>`).join("");
 }
 
@@ -699,11 +712,11 @@ function renderCatalog() {
   const previous = catalog.next < 0;
   $("#content").innerHTML = `
     <div class="catalog-banner">
-      <div><p class="eyebrow">RESOURCE LIBRARY</p><h2>物品资源库</h2><p>按名称或物品 ID 检索全库；点「选为发放物品」会把物品带入角色概览的发放表单。</p></div>
+      <div><p class="eyebrow">RESOURCE LIBRARY</p><h2>物品资源库</h2><p>按名称或物品 ID 检索全库；把多个物品加入右侧清单可一次发放，或用精调按钮带入高级发放表单。</p></div>
       <span class="library-count">${number(catalog.total)}<small>命中物品</small></span>
     </div>
     ${panel("物品检索", `<form id="catalogForm" class="search"><input id="query" maxlength="40" value="${esc(catalog.q)}" placeholder="输入物品 ID 或名称，例如：复活币"><button class="primary">搜索</button><button type="button" class="quiet" id="resetSearch">清空</button></form>
-      <div class="search-progress"><span id="searchProgress">${esc(catalogProgress())}</span><button type="button" id="previous" class="quiet" ${catalog.offset <= 0 || catalog.loading ? "disabled" : ""}>上一页</button><button type="button" id="next" class="quiet" ${previous || catalog.loading ? "disabled" : ""}>下一页</button></div>
+      <div class="search-progress"><span id="searchProgress">${esc(catalogProgress())}</span><button type="button" id="previous" class="quiet" ${catalog.offset <= 0 || catalog.loading ? "disabled" : ""}>上一页</button><button type="button" id="next" class="quiet" ${previous || catalog.loading ? "disabled" : ""}>下一页</button><button type="button" id="catalogCartButton" class="quiet cart-link">发放清单 <span data-cart-count-label>0</span></button></div>
       <div id="items" class="item-grid">${itemCards()}</div>`)}`;
   const form = $("#catalogForm");
   if (form) form.onsubmit = event => { event.preventDefault(); run(() => searchItems(0)); };
@@ -717,6 +730,10 @@ function renderCatalog() {
   }, { once: true }));
   document.querySelectorAll("#items [data-grant]").forEach(button => button.addEventListener("click", () => {
     const id = Number(button.dataset.grant);
+    run(() => addGrantCartItem(id));
+  }));
+  document.querySelectorAll("#items [data-tune]").forEach(button => button.addEventListener("click", () => {
+    const id = Number(button.dataset.tune);
     const item = catalog.items.find(row => Number(row.id) === id);
     run(async () => {
       if (!detail) {
@@ -727,10 +744,270 @@ function renderCatalog() {
       formState.itemName = item ? item.name : "";
       await switchPage("overview");
       await lookupGrantItem();
-      feedback(`已把物品 ${item ? "「" + item.name + "」" : "#" + id} 带入发放表单。`);
+      feedback(`已把物品 ${item ? "「" + item.name + "」" : "#" + id} 带入发放表单，可设置强化、锻造与增幅。`);
       if ($("#grantCount")) $("#grantCount").focus();
     });
   }));
+  syncGrantCartUi();
+}
+
+/* ───────────── 发放清单：右侧栏多选、批量发放 ─────────────
+   服务端没有多物品批量接口，每个物品仍通过现有 /api/direct/item 或 /api/mail/item 单独提交，
+   因此逐件校验、逐件写审计；中途失败即停止并保留未发放的条目，失败原因原样展示。 */
+function saveGrantCart() {
+  try { localStorage.setItem(GRANT_CART_KEY, JSON.stringify({ mode: grantCartMode, items: grantCart })); } catch (_) { /* 存储不可用时仅保留内存清单 */ }
+}
+
+function loadGrantCart() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(GRANT_CART_KEY) || "null");
+    if (!saved || !Array.isArray(saved.items)) return;
+    grantCart = saved.items.filter(row => row && Number.isSafeInteger(Number(row.id)) && Number(row.id) > 0 &&
+      typeof row.name === "string" && (row.kind === "equipment" || row.kind === "stackable"))
+      .slice(0, GRANT_CART_LIMIT)
+      .map(row => ({
+        id: Number(row.id), name: row.name.slice(0, 120), kind: row.kind, stackLimit: Number(row.stackLimit) || 0,
+        count: row.kind === "equipment" ? 1 : Math.min(Math.max(Math.trunc(Number(row.count)) || 1, 1), 99999)
+      }));
+    grantCartMode = saved.mode === "mail" ? "mail" : "direct";
+  } catch (_) { grantCart = []; grantCartMode = "direct"; }
+}
+
+function grantCartHas(id) { return grantCart.some(row => row.id === Number(id)); }
+
+function saveAndSyncGrantCart() { saveGrantCart(); syncGrantCartUi(); }
+
+function cartIconFallback(image) {
+  image.hidden = true;
+  const fallback = image.nextElementSibling;
+  if (fallback) fallback.hidden = false;
+}
+
+function attachCartIconFallbacks(root) {
+  root.querySelectorAll(".cart-thumb img").forEach(image => {
+    const handle = () => cartIconFallback(image);
+    if (image.complete && image.naturalWidth === 0) handle();
+    else image.addEventListener("error", handle, { once: true });
+  });
+}
+
+function renderGrantCart() {
+  const body = $("#grantCartBody");
+  const foot = $("#grantCartFoot");
+  if (!body || !foot) return;
+  const value = detail && detail.detail;
+  const target = value
+    ? `<div class="grant-cart-target"><strong>${esc(value.account)} / ${esc(value.name)}</strong><span>Lv.${esc(value.level)} · 角色 #${esc(value.id)} · ${detail.online ? "在线" : "离线"}</span></div>`
+    : '<div class="grant-cart-target is-missing"><strong>尚未选择角色</strong><span>请先在页面顶部选择账号与角色；清单可以保留，但暂时不能发放。</span></div>';
+  const rows = grantCart;
+  const itemHtml = rows.map(row => {
+    const equipment = row.kind === "equipment";
+    const maxCount = Math.min(Number(row.stackLimit) > 0 ? Number(row.stackLimit) : 99999, 99999);
+    return `<div class="cart-item" data-cart-item="${row.id}">
+      <span class="cart-thumb"><img src="${esc(GmApi.iconUrl(row.id))}" loading="lazy" width="30" height="30" alt=""><svg class="ico" aria-hidden="true" hidden><use href="#i-box"></use></svg></span>
+      <div class="cart-item-main"><div class="cart-item-name">${esc(row.name)}</div><div class="cart-item-sub">#${row.id} · ${equipment ? "装备 · 每次 1 件" : "道具"}${!equipment && row.stackLimit ? " · 上限 " + number(maxCount) : ""}</div></div>
+      ${equipment ? '<span class="cart-fixed" aria-label="数量固定为 1">× 1</span>' : `<div class="cart-qty" role="group" aria-label="${esc(row.name)} 数量"><button type="button" data-cart-dec="${row.id}" aria-label="减少 ${esc(row.name)} 数量">−</button><input data-cart-count="${row.id}" type="number" inputmode="numeric" min="1" max="${maxCount}" value="${row.count}" aria-label="${esc(row.name)} 发放数量"><button type="button" data-cart-inc="${row.id}" aria-label="增加 ${esc(row.name)} 数量">+</button></div>`}
+      <button type="button" class="cart-remove" data-cart-remove="${row.id}" aria-label="移除 ${esc(row.name)}" title="移除"><svg class="ico" aria-hidden="true"><use href="#i-trash"></use></svg></button>
+    </div>`;
+  }).join("");
+  body.innerHTML = target + (rows.length
+    ? `<div class="cart-list">${itemHtml}</div>`
+    : `<div class="cart-empty">发放清单还是空的。<br>到「物品资源库」点「加入清单」，可一次选择多个物品。</div>${page !== "catalog" ? '<button type="button" class="quiet" data-cart-goto-catalog>去物品资源库</button>' : ""}`);
+  attachCartIconFallbacks(body);
+  if (!rows.length) { foot.innerHTML = ""; return; }
+  const mode = grantCartMode === "mail" ? "mail" : "direct";
+  const total = rows.reduce((sum, row) => sum + (Number(row.count) || 0), 0);
+  foot.innerHTML = `<div class="grant-cart-mode"><span class="gm-ops-subtle">发放方式</span><div class="seg" role="group" aria-label="发放方式"><button type="button" class="${mode === "direct" ? "active" : ""}" data-cart-mode="direct" aria-pressed="${mode === "direct"}">直接入包</button><button type="button" class="${mode === "mail" ? "active" : ""}" data-cart-mode="mail" aria-pressed="${mode === "mail"}">邮件发送</button></div></div>
+    <p class="cart-note">${mode === "mail" ? "每件物品单独发送一封邮件，在线也可；逐件提交并分别写审计。" : "直接入包要求角色离线；逐件提交，在线角色会被服务端拒绝。"}中途失败会停止，已成功的物品不会回滚。</p>
+    <div class="cart-summary"><span>共 ${rows.length} 种物品 · 合计 ${number(total)} 件</span><button type="button" class="text-button" data-cart-clear>清空清单</button></div>
+    <button type="button" class="primary" id="grantCartSubmit"${value ? "" : " disabled"}>${value ? "批量发放" : "请先选择角色"}（${rows.length} 种）</button>`;
+}
+
+function syncGrantCartUi() {
+  const count = grantCart.length;
+  const badge = $("#grantCartBadge");
+  if (badge) { badge.hidden = count === 0; badge.textContent = String(count); }
+  const openButton = $("#grantCartOpen");
+  if (openButton) {
+    openButton.title = count ? `发放清单（已选 ${count} 种）` : "发放清单";
+    openButton.setAttribute("aria-label", count ? `打开发放清单，已选 ${count} 种物品` : "打开发放清单");
+    openButton.setAttribute("aria-expanded", String(Boolean($("#grantCart") && !$("#grantCart").hidden)));
+  }
+  document.querySelectorAll("[data-cart-count-label]").forEach(label => { label.textContent = String(count); });
+  document.querySelectorAll("#items [data-grant]").forEach(button => {
+    const inCart = grantCartHas(button.dataset.grant);
+    button.classList.toggle("in-cart", inCart);
+    button.setAttribute("aria-pressed", String(inCart));
+    button.textContent = inCart ? "已在清单" : "加入清单";
+    button.title = inCart ? "已在发放清单，点击查看" : "加入发放清单";
+  });
+  if ($("#grantCart") && !$("#grantCart").hidden) renderGrantCart();
+}
+
+function openGrantCart() {
+  const drawer = $("#grantCart");
+  if (!drawer) return;
+  if (!drawer.hidden) { renderGrantCart(); return; }
+  const active = document.activeElement;
+  grantCartReturnFocus = active && active !== document.body ? active : null;
+  renderGrantCart();
+  drawer.hidden = false;
+  drawer.setAttribute("aria-modal", "true");
+  const scrim = $("#grantCartScrim");
+  if (scrim) scrim.hidden = false;
+  document.body.classList.add("cart-open");
+  const openButton = $("#grantCartOpen");
+  if (openButton) openButton.setAttribute("aria-expanded", "true");
+  if ($("#grantCartClose")) $("#grantCartClose").focus({ preventScroll: true });
+}
+
+function closeGrantCart() {
+  const drawer = $("#grantCart");
+  if (!drawer || drawer.hidden) return;
+  drawer.hidden = true;
+  const scrim = $("#grantCartScrim");
+  if (scrim) scrim.hidden = true;
+  document.body.classList.remove("cart-open");
+  const openButton = $("#grantCartOpen");
+  if (openButton) openButton.setAttribute("aria-expanded", "false");
+  const back = grantCartReturnFocus;
+  grantCartReturnFocus = null;
+  if (back && document.contains(back) && typeof back.focus === "function") {
+    try { back.focus({ preventScroll: true }); } catch (_) { /* 忽略已失效焦点 */ }
+  }
+}
+
+async function addGrantCartItem(id) {
+  if (grantCartHas(id)) { openGrantCart(); return; }
+  if (grantCart.length >= GRANT_CART_LIMIT) { feedback("发放清单最多 100 种物品，请先发放或移除一部分。", true); return; }
+  const item = await GmApi.item(id);
+  const equipment = item.stackable === false || item.kind === "Equipment" || item.kind === "equipment";
+  const itemId = Number(item.id) || Number(id);
+  if (grantCartHas(itemId)) { openGrantCart(); return; }
+  const wasEmpty = grantCart.length === 0;
+  grantCart.push({ id: itemId, name: String(item.name || "未命名物品"), kind: equipment ? "equipment" : "stackable", stackLimit: Number(item.stackLimit) || 0, count: 1 });
+  saveGrantCart();
+  syncGrantCartUi();
+  // 第一次加入时自动展开清单做一次演示；之后连续挑选只更新角标和提示，不再打断选择。
+  if (wasEmpty) openGrantCart();
+  else if ($("#grantCart") && $("#grantCart").hidden) toast(`已加入发放清单（共 ${grantCart.length} 种物品）`);
+}
+
+function cartCountLimit(row) { return Math.min(Number(row.stackLimit) > 0 ? Number(row.stackLimit) : 99999, 99999); }
+
+function setCartCount(row, raw) {
+  if (row.kind === "equipment") { row.count = 1; return; }
+  const parsed = Number(raw);
+  const limit = cartCountLimit(row);
+  row.count = Number.isFinite(parsed) ? Math.min(Math.max(Math.trunc(parsed), 1), limit) : 1;
+}
+
+function changeCartCount(id, delta) {
+  const row = grantCart.find(item => item.id === Number(id));
+  if (!row || row.kind === "equipment") return;
+  setCartCount(row, (Number(row.count) || 1) + delta);
+  saveGrantCart();
+  syncGrantCartUi();
+  const input = document.querySelector(`[data-cart-count="${row.id}"]`);
+  if (input) input.focus({ preventScroll: true });
+}
+
+function bindGrantCart() {
+  const drawer = $("#grantCart");
+  if (!drawer) return;
+  if ($("#grantCartClose")) $("#grantCartClose").onclick = closeGrantCart;
+  if ($("#grantCartScrim")) $("#grantCartScrim").onclick = closeGrantCart;
+  document.addEventListener("click", event => {
+    if (!event.target.closest || !event.target.closest("#grantCartOpen, #grantCartButton, #catalogCartButton")) return;
+    event.preventDefault();
+    openGrantCart();
+  });
+  drawer.addEventListener("click", event => {
+    const modeButton = event.target.closest("[data-cart-mode]");
+    if (modeButton) { grantCartMode = modeButton.dataset.cartMode === "mail" ? "mail" : "direct"; saveGrantCart(); renderGrantCart(); return; }
+    const remove = event.target.closest("[data-cart-remove]");
+    if (remove) { grantCart = grantCart.filter(row => row.id !== Number(remove.dataset.cartRemove)); saveAndSyncGrantCart(); return; }
+    const dec = event.target.closest("[data-cart-dec]");
+    if (dec) { changeCartCount(dec.dataset.cartDec, -1); return; }
+    const inc = event.target.closest("[data-cart-inc]");
+    if (inc) { changeCartCount(inc.dataset.cartInc, 1); return; }
+    if (event.target.closest("[data-cart-clear]")) { grantCart = []; saveAndSyncGrantCart(); return; }
+    if (event.target.closest("[data-cart-goto-catalog]")) { closeGrantCart(); run(() => switchPage("catalog")); return; }
+    if (event.target.closest("#grantCartSubmit")) run(submitGrantCart);
+  });
+  drawer.addEventListener("change", event => {
+    const input = event.target.closest("[data-cart-count]");
+    if (!input) return;
+    const row = grantCart.find(item => item.id === Number(input.dataset.cartCount));
+    if (!row) return;
+    setCartCount(row, input.value);
+    saveGrantCart();
+    syncGrantCartUi();
+    const fresh = document.querySelector(`[data-cart-count="${row.id}"]`);
+    if (fresh) fresh.focus({ preventScroll: true });
+  });
+  document.addEventListener("keydown", event => {
+    if (drawer.hidden) return;
+    const confirmScrim = $("#confirmScrim");
+    if (confirmScrim && !confirmScrim.hidden) return;
+    if (event.key === "Escape") { event.preventDefault(); closeGrantCart(); return; }
+    if (event.key !== "Tab") return;
+    const focusable = [...drawer.querySelectorAll("button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href]")].filter(element => !element.hidden && element.getClientRects().length > 0);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (!drawer.contains(document.activeElement)) { event.preventDefault(); first.focus(); }
+    else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  });
+}
+
+async function submitGrantCart() {
+  const value = detail && detail.detail;
+  if (!value) { const message = "请先在页面顶部选择账号与角色。"; feedback(message, true); toast(message, true); return; }
+  if (!grantCart.length) { feedback("发放清单为空。", true); toast("发放清单为空。", true); return; }
+  for (const row of grantCart) {
+    if (!Number.isInteger(Number(row.count)) || Number(row.count) < 1 || Number(row.count) > 99999) { const message = `「${row.name}」数量须为 1–99999 的整数。`; feedback(message, true); toast(message, true); return; }
+    if (row.kind === "equipment" && Number(row.count) !== 1) { const message = `装备「${row.name}」每次只能发放 1 件。`; feedback(message, true); toast(message, true); return; }
+  }
+  const mode = grantCartMode === "mail" ? "mail" : "direct";
+  const label = mode === "mail" ? "邮件发送" : "直接入包";
+  const rows = grantCart.map(row => ({ ...row }));
+  const lines = [
+    `将给账号 ${value.account} / 角色 ${value.name} ${label}以下 ${rows.length} 种物品：`,
+    ...rows.map(row => `· 「${row.name}」(#${row.id}) × ${row.count}`),
+    mode === "mail" ? `每件物品单独发送，共 ${rows.length} 封邮件；在线也可。` : "直接入包要求角色离线；按顺序逐件提交。",
+    "逐件提交并分别写入审计；中途失败会停止，已成功发放的物品不会回滚。"
+  ];
+  if (!await confirmAction(lines)) return;
+  const succeeded = [];
+  let failure = null;
+  for (const row of rows) {
+    try {
+      await GmApi.grantItem(mode, { account: value.account, name: value.name, itemId: row.id, count: row.count, upgrade: 0, refine: 0, ampAttribute: "无增幅", ampLevel: 0 });
+      succeeded.push(row);
+      grantCart = grantCart.filter(item => item.id !== row.id);
+      saveGrantCart();
+      syncGrantCartUi();
+    } catch (error) {
+      failure = { row, error };
+      break;
+    }
+  }
+  if (succeeded.length) {
+    if (mode === "mail") mailboxDirty = true; else inventoryDirty = true;
+    const names = succeeded.length <= 3 ? "：" + succeeded.map(row => row.name).join("、") : "";
+    reportSuccess(`已${label} ${succeeded.length} 种物品${names}`, null);
+  }
+  if (failure) {
+    const message = `「${failure.row.name}」发放失败：${failure.error.message}` + (grantCart.length ? `（剩余 ${grantCart.length} 种仍在清单中）` : "");
+    feedback(message, true);
+    toast(message, true);
+  }
+  syncGrantCartUi();
+  if (!grantCart.length) closeGrantCart();
+  if (page === "inventory") await loadInventory(true);
+  else if (page === "mailbox") await loadMailbox(true);
 }
 
 async function searchItems(offset) {
@@ -1312,6 +1589,7 @@ function render() {
   else if (page === "career") renderCareer();
   else if (window.GmOps && window.GmOps.pages.includes(page)) window.GmOps.render(page);
   else renderOverview();
+  syncGrantCartUi();
 }
 
 async function refreshActiveReadView() {
@@ -1467,6 +1745,8 @@ function bindShell() {
     if (event.altKey && event.key.toLowerCase() === "r") {
       const scrim = $("#confirmScrim");
       if (scrim && !scrim.hidden) return;
+      const cart = $("#grantCart");
+      if (cart && !cart.hidden) return;
       event.preventDefault();
       run(refreshCurrent);
     }
@@ -1493,7 +1773,10 @@ function startHeartbeat() {
 }
 
 async function boot() {
+  loadGrantCart();
   bindShell();
+  bindGrantCart();
+  syncGrantCartUi();
   try {
     await loadStatus();
     await loadAccounts();

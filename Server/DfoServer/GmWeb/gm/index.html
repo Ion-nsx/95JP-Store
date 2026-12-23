@@ -81,6 +81,7 @@
     </div>
     <div class="top-actions">
       <span id="connectionStatus" class="local-badge status-pill"><i></i> 正在连接</span>
+      <button type="button" id="grantCartOpen" class="icon-btn cart-trigger" title="发放清单" aria-label="打开发放清单" aria-controls="grantCart" aria-expanded="false"><svg class="ico" aria-hidden="true"><use href="#i-bag"/></svg><span id="grantCartBadge" class="cart-badge" hidden>0</span></button>
       <button type="button" id="refresh" class="icon-btn" title="刷新当前数据" aria-label="刷新当前数据"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg></button>
       <button type="button" id="theme" class="icon-btn theme-button" title="切换明暗主题" aria-label="切换明暗主题"><svg class="ico theme-moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="ico theme-sun" aria-hidden="true"><use href="#i-sun"/></svg></button>
     </div>
@@ -127,6 +128,15 @@
 </div>
 <button id="floatingRefresh" class="fab" type="button" title="更新当前页 · Alt+R" aria-label="更新当前页"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg><span>更新</span></button>
 <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+<div class="grant-cart-scrim" id="grantCartScrim" hidden></div>
+<aside class="grant-cart" id="grantCart" role="dialog" aria-modal="true" aria-labelledby="grantCartTitle" hidden>
+  <div class="grant-cart-head">
+    <div><p class="eyebrow">GRANT CART</p><h2 id="grantCartTitle">发放清单</h2></div>
+    <button type="button" class="icon-btn" id="grantCartClose" aria-label="关闭发放清单" title="关闭"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="grant-cart-body" id="grantCartBody"></div>
+  <div class="grant-cart-foot" id="grantCartFoot"></div>
+</aside>
 <div class="scrim" id="confirmScrim" hidden>
   <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmBody">
     <div class="dialog-head"><span class="dialog-ico" aria-hidden="true"><svg class="ico"><use href="#i-info"/></svg></span><h3 id="confirmTitle">确认操作</h3></div>
