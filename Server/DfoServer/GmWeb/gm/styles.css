@@ -734,3 +734,149 @@ td .quiet{min-height:32px;height:32px;padding:0 12px;font-size:11.5px}
 .dialog-foot .primary,.dialog-foot .text-button{min-height:40px;height:40px;padding:0 20px;font-size:13px}
 .dialog-foot .text-button{color:var(--primary)}
 .dialog-foot .danger-button{min-height:40px;height:40px;padding:0 20px;font-size:13px}
+
+/* ═════════════════════════════════════════════════════════════════
+   排版整理 · 2026-12-23
+   1) 侧栏在常见高度内完整显示  2) 去掉重复大标题，收紧页头
+   3) 状态标签与开关统一、可读    4) 活动卡片与长表单的栅格修正
+   ═════════════════════════════════════════════════════════════════ */
+
+/* 1 ── 侧栏紧凑化：14 项导航 + 3 个分组在 768px 高窗口内全部可见 */
+.rail{padding:12px 12px 10px}
+.rail .brand{padding:2px 10px 8px;gap:10px}
+.rail .brand-mark{width:36px;height:36px;border-radius:12px}
+.rail .brand-mark svg{width:21px;height:21px}
+.rail .brand strong{font-size:14px}
+.rail .brand small{font-size:10.5px}
+.nav-label{padding:8px 14px 2px;font-size:10px;letter-spacing:.08em;line-height:1.5}
+.nav button{height:36px;padding:0 12px;gap:10px;font-size:13px;font-weight:600;border-radius:12px}
+.nav button .ico{width:18px;height:18px}
+.rail-foot{padding-top:6px;margin-top:4px}
+.rail-status{padding:6px 12px;font-size:11px;border-radius:12px}
+.profile{padding:6px 8px 0}
+.profile .avatar{width:30px;height:30px;font-size:11px}
+.profile strong{font-size:12px}
+.profile small{font-size:10.5px}
+
+/* 2 ── 页头 / 上下文 / 同步条收紧；每页只保留一个页面标题 */
+.page-head{align-items:center;gap:12px;margin-bottom:10px}
+.page-head .eyebrow{font-size:10.5px;margin-bottom:2px}
+.page-head h1{font-size:26px;line-height:1.2}
+.page-head #status{font-size:11.5px;margin-top:3px}
+.page-meta{padding-bottom:0;gap:6px}
+.page-meta .chip{height:26px;padding:0 10px;font-size:11px}
+.context-panel{padding:12px 18px;gap:6px;margin-bottom:10px;border-radius:20px}
+.context-row{gap:14px}
+.sync-bar{margin:0 0 10px;min-height:30px}
+.sync-bar .quiet{min-height:30px;height:30px;padding:0 12px;font-size:11.5px}
+.sync-bar .text-button{min-height:30px;height:30px;font-size:11.5px}
+#content{gap:14px}
+
+/* 页内摘要条：原 catalog-banner 的大标题与页头重复，这里只保留分组小标题 + 说明 + 数量 */
+.catalog-banner{padding:12px 20px;border-radius:20px;align-items:center;gap:16px}
+.catalog-banner h2{display:none}
+.catalog-banner .eyebrow{font-size:10px;letter-spacing:.13em;margin-bottom:3px;opacity:.85}
+.catalog-banner p:not(.eyebrow){font-size:11.5px;line-height:1.6;margin-top:0;color:var(--hero-sub)}
+.library-count{display:flex;align-items:baseline;gap:6px;font-size:26px;letter-spacing:-.01em}
+.library-count small{display:inline;margin:0;font-size:11px;font-weight:600;letter-spacing:0}
+.career-banner-side{gap:10px}
+.career-banner-side .library-count{font-size:24px}
+
+/* 3 ── 状态标签 / 分段控件 / 开关 */
+.pill{height:24px;padding:0 9px}
+.pill .dot{width:6px;height:6px}
+.pill.success{background:var(--success-container);color:var(--on-success-container)}
+.pill.warning{background:var(--warning-container);color:var(--on-warning-container)}
+.pill.info{background:var(--info-container);color:var(--on-info-container)}
+.pill.tertiary{background:var(--tertiary-container);color:var(--on-tertiary-container)}
+.pill.primary{background:var(--primary-container);color:var(--on-primary-container)}
+.pill.neutral{background:var(--surface-container-high);color:var(--on-surface-variant)}
+.seg{background:var(--surface-container-high);border-color:transparent}
+.seg button{border-right:0;border-radius:var(--shape-full);height:32px;padding:0 14px;font-size:12px;color:var(--on-surface-variant)}
+.seg button:hover{background:color-mix(in srgb,var(--on-surface) 8%,transparent)}
+.seg button.active{background:var(--primary);color:var(--on-primary);box-shadow:var(--shadow)}
+.seg button.active:hover{background:var(--primary);color:var(--on-primary)}
+
+.switch-list{display:flex;flex-direction:column;gap:8px;margin:10px 0 0}
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:9px 10px 9px 16px;border-radius:16px;background:var(--surface-container-lowest);border:1px solid var(--outline-variant)}
+.switch-copy{min-width:0}
+.switch-copy strong{display:block;font-family:var(--font-display);font-size:13px;font-weight:650;line-height:1.4;color:var(--on-surface)}
+.switch-copy small{display:block;margin-top:2px;font-size:11px;line-height:1.5;color:var(--on-surface-variant)}
+.switch-control{flex:none;display:inline-flex;align-items:center;gap:10px;height:44px;min-height:0;padding:0 6px 0 12px;border-radius:999px;background:transparent;color:var(--on-surface-variant);border:1px solid transparent;font-size:12px;font-weight:650;white-space:nowrap;transition:background .2s var(--ease)}
+.switch-control:hover{background:color-mix(in srgb,var(--on-surface) 6%,transparent)}
+.switch-control:active{transform:none}
+.switch-control[aria-checked="true"]{color:var(--primary)}
+.switch-control .switch{pointer-events:none;flex:none}
+.switch-control .switch-state{min-width:3em;text-align:right}
+.switch-control:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.switch-control:disabled{opacity:.38;cursor:not-allowed}
+.switch-section-title{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--outline-variant)}
+.switch-section-title h4{margin:0!important;font-size:13.5px!important}
+
+/* 4 ── 活动卡片：清晰的状态区 + 分段模式按钮 + 整行定时表单 */
+.gm-ops-event{padding:14px 16px 15px;border-radius:20px}
+.gm-ops-event-head{align-items:flex-start;justify-content:flex-start;gap:6px 12px}
+.gm-ops-event-head h4{font-size:14.5px;line-height:1.35;min-width:0}
+.gm-ops-event-head>div:last-child{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:5px 7px;margin-left:auto;font-size:11px;color:var(--on-surface-variant)}
+.gm-ops-event p{font-size:12px;line-height:1.6;margin:6px 0}
+.gm-ops-event .gm-ops-subtle{font-size:11px}
+.gm-ops-event .gm-ops-actions{margin:9px 0 0}
+.event-actions .event-reset{margin-left:auto}
+.gm-ops-event .gm-ops-schedule{margin-top:10px;gap:10px}
+.gm-ops-schedule .form-actions{grid-column:1/-1;margin-top:0}
+.gm-ops-schedule .form-actions>small{min-width:130px}
+.gm-ops-schedule .is-current{background:var(--primary);color:var(--on-primary)}
+.gm-ops-schedule label{font-size:11px}
+.gm-ops-schedule input{height:42px;font-size:12px}
+@media (min-width:1400px){.gm-ops-events{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+
+/* 5 ── 表格 / 物品卡 / 长文本域密度 */
+.table-wrap thead th{position:sticky;top:0;z-index:1;background:var(--surface-container-low);box-shadow:inset 0 -1px 0 var(--outline-variant)}
+.item-grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.item-card{padding:14px;gap:6px}
+.item-card h3{font-size:13.5px}
+.icon-placeholder{display:grid;place-items:center;width:100%;height:100%;color:var(--on-surface-variant);opacity:.55}
+.icon-placeholder .ico{width:22px;height:22px}
+.gm-ops-checks{max-height:320px}
+.gm-ops-checks .checkbox-label{align-items:center}
+.gm-ops-checks .checkbox-label select{width:auto;height:30px;min-height:30px;padding:0 30px 0 10px;margin-left:6px;border-radius:10px;font-size:11.5px;background-position:right 8px center}
+.gm-ops-config .gm-ops-json{min-height:132px}
+.panel{padding:18px 20px 20px}
+.panel-head{margin-bottom:12px}
+.panel-head h3{font-size:16.5px}
+
+/* 小屏适配：摘要条与开关行在窄屏堆叠 */
+@media (max-width:720px){
+  .catalog-banner{align-items:flex-start}
+  .library-count{font-size:22px}
+  .switch-row{align-items:flex-start;flex-direction:column;gap:4px;padding:10px 10px 6px 14px}
+  .switch-control{align-self:flex-end}
+  .gm-ops-event-head>div:last-child{margin-left:0;justify-content:flex-start}
+}
+
+/* 支援兵勾选行：选中高亮 + 行内档次选择 */
+.gm-ops-checks .checkbox-label{padding:6px 9px;border-radius:10px;transition:background .2s}
+.gm-ops-checks .checkbox-label:hover{background:color-mix(in srgb,var(--on-surface) 5%,transparent)}
+.gm-ops-checks .checkbox-label:has(input:checked){background:var(--secondary-container);color:var(--on-secondary-container)}
+.gm-ops-checks .checkbox-label>span{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-width:0}
+
+/* 第二轮微调：导航按钮不要被通用 button 的 min-height 撑高；1366 笔记本宽度即可双列活动 */
+.rail{padding:10px 12px 8px}
+.nav-label{padding:6px 14px 2px;line-height:1.3}
+.nav button{height:36px;min-height:36px;margin-bottom:1px}
+@media (min-width:1280px){.gm-ops-events{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+
+/* 720px 高度窗口也无需滚动侧栏 */
+.rail{padding:8px 12px 6px}
+.rail .brand{padding:2px 10px 6px}
+.rail-foot{padding-top:4px}
+
+/* 活动页分区 tabs（沿用 Demo 的 .tabs / .tab 组件） */
+.gm-ops-tabs{margin:0 0 14px;padding:0 4px;border-bottom:1px solid var(--outline-variant);overflow-x:auto;scrollbar-width:none}
+.gm-ops-tabs .tab{height:44px;font-size:13px;padding:0 18px}
+.gm-tab-pane{min-width:0}
+#opRaidEditor .table-wrap table td,#opRaidEditor .table-wrap table th{padding-top:8px;padding-bottom:8px}
+#opRaidEditor select,#opRaidEditor input{height:36px;min-height:36px}
+#opRaidEditor .table-wrap .quiet{min-height:30px;height:30px;font-size:11.5px}
+.gm-ops-raid>h4{justify-content:flex-start}
+.gm-ops-raid>h4 [data-op-raid-add]{margin-left:auto}

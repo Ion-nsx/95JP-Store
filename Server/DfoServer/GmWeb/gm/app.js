@@ -251,7 +251,7 @@ function panel(title, body, refreshable = true) {
 }
 
 function emptyPanel(message) {
-  return panel("请选择角色", `<p>${esc(message || "请选择账号与角色后开始管理。")}</p><p class="notice">账号、角色、物品检索、任务、职业、背包与邮箱、账号管理、在线玩家、活动与配置、角色工具、社交与进度、调试与支援兵均已接通；试衣间（纸娃娃合成预览）暂未单列页面。</p>`);
+  return panel("请选择角色", `<p>${esc(message || "请选择账号与角色后开始管理。")}</p><p class="notice">在页面顶部选择「登录账号」与「管理角色」后，本页会自动加载对应数据。</p>`);
 }
 
 function mapPanel() {
@@ -685,7 +685,7 @@ function itemCards() {
   if (!catalog.items.length) return '<p class="empty-cart">没有匹配的物品，请调整关键词。</p>';
   return catalog.items.map(item => `<article class="item-card rarity-${esc(item.rarity)}">
     <div class="item-top">
-      <span class="icon-frame"><img src="${esc(GmApi.iconUrl(item.id))}" loading="lazy" width="36" height="36" alt=""><span class="icon-placeholder" hidden title="图标不可用">无图</span></span>
+      <span class="icon-frame"><img src="${esc(GmApi.iconUrl(item.id))}" loading="lazy" width="36" height="36" alt=""><span class="icon-placeholder" hidden title="图标不可用" role="img" aria-label="无图标"><svg class="ico" aria-hidden="true"><use href="#i-box"></use></svg></span></span>
       <h3>${esc(item.name || "未命名物品")}</h3>
     </div>
     <p class="item-id">#${item.id}</p>
@@ -699,7 +699,7 @@ function renderCatalog() {
   const previous = catalog.next < 0;
   $("#content").innerHTML = `
     <div class="catalog-banner">
-      <div><p class="eyebrow">RESOURCE LIBRARY</p><h2>物品资源库</h2><p>接 /api/items/search、/api/items/{id} 与 /api/items/{id}/icon；「选为发放物品」会把编号带入角色概览的发放表单。</p></div>
+      <div><p class="eyebrow">RESOURCE LIBRARY</p><h2>物品资源库</h2><p>按名称或物品 ID 检索全库；点「选为发放物品」会把物品带入角色概览的发放表单。</p></div>
       <span class="library-count">${number(catalog.total)}<small>命中物品</small></span>
     </div>
     ${panel("物品检索", `<form id="catalogForm" class="search"><input id="query" maxlength="40" value="${esc(catalog.q)}" placeholder="输入物品 ID 或名称，例如：复活币"><button class="primary">搜索</button><button type="button" class="quiet" id="resetSearch">清空</button></form>
@@ -794,7 +794,7 @@ function renderInventory() {
           : `<div class="table-wrap"><table class="inventory-table"><thead><tr><th>位置</th><th>物品</th><th>数量</th><th>强化 / 锻造</th><th>增幅</th><th>期限</th><th>状态</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   $("#content").innerHTML = `
     <div class="catalog-banner">
-      <div><p class="eyebrow">INVENTORY</p><h2>背包与装备</h2><p>背包列表来自 GET /api/characters/{account}/{name}/inventory；下方可删除、清空或编辑物品，发放后自动刷新。</p></div>
+      <div><p class="eyebrow">INVENTORY</p><h2>背包与装备</h2><p>查看角色的背包、装备与仓库；下方可删除、清空或编辑物品，操作后自动刷新。</p></div>
       <span class="library-count">${number(items.length)}<small>件物品</small></span>
     </div>
     ${panel("背包物品", `${data ? `<p class="notice">金币 ${number(data.gold)} · 复活币 ${number(data.reviveCoins)} · 胜利点数 ${number(data.winPoints)} · 背包扩展 ${number(data.expansion)} · 仓库容量 ${number(data.cargoCapacity)}</p>` : ""}${body}`)}
@@ -839,7 +839,7 @@ function renderMailbox() {
           : `<div class="table-wrap"><table class="mail-table"><thead><tr><th>发件人</th><th>内容</th><th>附件</th><th>金币</th><th>时间</th><th>状态</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   $("#content").innerHTML = `
     <div class="catalog-banner">
-      <div><p class="eyebrow">MAILBOX</p><h2>角色邮箱</h2><p>邮件列表来自 GET /api/characters/{account}/{name}/mails；下方可发金币邮件与删除邮件，发放后自动刷新。</p></div>
+      <div><p class="eyebrow">MAILBOX</p><h2>角色邮箱</h2><p>查看角色邮件与附件；下方可发放金币邮件、删除邮件，操作后自动刷新。</p></div>
       <span class="library-count">${number(mails.length)}<small>封邮件</small></span>
     </div>
     ${panel("邮件列表", `${data && data.notLoaded ? `<p class="notice">服务端还有 ${number(data.notLoaded)} 封未加载的邮件。</p>` : ""}${body}`)}
@@ -957,7 +957,7 @@ function renderQuests() {
               <button type="button" class="quiet" id="questNext" ${data.page >= data.pages || view.loading ? "disabled" : ""}>下一页</button></div>`;
   $("#content").innerHTML = `
     <div class="catalog-banner">
-      <div><p class="eyebrow">QUEST CONTROL</p><h2>任务管理</h2><p>列表走 GET /api/characters/{account}/{name}/quest-search；单条完成/重置写 /api/quests/action，批量写 /api/quests/batch，全部经服务端目录与状态复核并写审计。</p></div>
+      <div><p class="eyebrow">QUEST CONTROL</p><h2>任务管理</h2><p>按类型、状态与关键词筛选任务；支持单条完成/重置、补任务与批量完成，写操作均二次确认并记录审计。</p></div>
       <span class="library-count">${number(data ? data.total : 0)}<small>当前筛选任务</small></span>
     </div>
     ${panel("任务筛选与批量", `<div class="quest-chip-row"><span>类型</span>${categoryChips.map(row => chip(row, "category")).join("")}</div>

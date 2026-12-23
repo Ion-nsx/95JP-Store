@@ -14,7 +14,7 @@
   const state = {
     accounts: { rows: [], loading: false, error: "", selected: "", query: "", support: null, supportLoading: false, supportError: "" },
     online: { rows: [], loading: false, error: "" },
-    events: { loading: false, catalog: null, catalogError: "", promotions: null, promotionError: "", raids: null, raidError: "", configs: {}, configErrors: {} },
+    events: { tab: "events", loading: false, catalog: null, catalogError: "", promotions: null, promotionError: "", raids: null, raidError: "", configs: {}, configErrors: {} },
     tools: { loading: false, quick: null, quickError: "", adventure: null, adventureError: "" }
   };
 
@@ -100,7 +100,7 @@
     if (!content) return;
     const acc = state.accounts;
     if (!acc.rows.length && (acc.loading || acc.error)) {
-      content.innerHTML = banner("账号管理", "ACCOUNT ADMIN", "注册、改密码、启停账号与账号支援角色；写操作全部经过服务端审计。", acc.loading ? "…" : "0", "个账号")
+      content.innerHTML = banner("账号管理", "ACCOUNT ADMIN", "注册账号、修改密码、启用或禁用账号，以及配置账号支援角色。", acc.loading ? "…" : "0", "个账号")
         + panel("账号管理", acc.loading ? '<p class="empty-cart">正在读取账号列表…</p>' : failure(acc.error), false);
       return;
     }
@@ -155,7 +155,7 @@
         <h4>账号支援角色</h4>
         ${supportBody}`;
     }
-    content.innerHTML = banner("账号管理", "ACCOUNT ADMIN", "注册、改密码、启停账号与账号支援角色；写操作经过服务端复核并写入操作记录。", fmt(acc.rows.length), "个账号")
+    content.innerHTML = banner("账号管理", "ACCOUNT ADMIN", "注册账号、修改密码、启用或禁用账号，以及配置账号支援角色。", fmt(acc.rows.length), "个账号")
       + panel("账号列表", listBody)
       + panel("当前账号与支援角色", operationBody)
       + panel("注册新账号", `<form id="opAccountRegisterForm"><div class="form-grid">
@@ -275,7 +275,7 @@
               <td>${esc(row.userState || "-")}</td>
               <td><div class="gm-ops-actions"><button type="button" class="quiet" data-op-online-kick="${index}">踢回选角</button><button type="button" class="danger-button" data-op-online-disconnect="${index}">断开账号</button></div></td>
             </tr>`).join("")}</tbody></table></div>`;
-    content.innerHTML = banner("在线玩家", "ONLINE SESSIONS", "在线目录来自服务进程内的在线会话；踢回选角与断开连接都会立即写审计。", fmt(rows.length), "个在线角色")
+    content.innerHTML = banner("在线玩家", "ONLINE SESSIONS", "查看当前在线会话；可踢回选角或断开连接，操作会立即记录审计。", fmt(rows.length), "个在线角色")
       + panel("在线列表", `${online.loading && rows.length ? '<p class="notice">正在更新在线列表…</p>' : ""}${body}`);
     document.querySelectorAll("[data-op-online-kick]").forEach(button => button.addEventListener("click", () => run(async () => {
       const row = state.online.rows[Number(button.dataset.opOnlineKick)];
@@ -572,22 +572,31 @@
   function eventCard(event) {
     const id = Number(event.id);
     const current = event.state;
+    const modeNames = { on: "手动开启", off: "手动关闭", auto: "自动", schedule: "定时" };
+    const mode = current && current.mode ? current.mode : "";
+    const modeText = modeNames[mode] || mode;
     const stateText = event.stateError
-      ? `<span class="pill danger">读取失败</span> ${esc(event.stateError)}`
+      ? `<span class="pill danger">读取失败</span><span class="gm-ops-subtle">${esc(event.stateError)}</span>`
       : current
-        ? `<span class="pill">${current.active ? "生效中" : "未生效"}</span> 模式 ${esc(current.mode)} · 版本 ${esc(current.revision)}${current.startsAt ? " · 开始 " + esc(secondsText(current.startsAt)) : ""}${current.endsAt ? " · 结束 " + esc(secondsText(current.endsAt)) : ""}`
-        : '<span class="muted">暂无状态</span>';
+        ? `<span class="pill ${current.active ? "success" : "neutral"}"><i class="dot ${current.active ? "success" : ""}" aria-hidden="true"></i>${current.active ? "生效中" : "未生效"}</span>`
+          + (modeText ? `<span class="pill tertiary">${esc(modeText)}</span>` : "")
+          + `<span class="gm-ops-subtle">版本 ${esc(current.revision)}</span>`
+          + (current.startsAt ? `<span class="gm-ops-subtle">开始 ${esc(secondsText(current.startsAt))}</span>` : "")
+          + (current.endsAt ? `<span class="gm-ops-subtle">结束 ${esc(secondsText(current.endsAt))}</span>` : "")
+        : '<span class="pill neutral">暂无状态</span>';
+    const modeButton = (op, label) => `<button type="button" class="${mode === op ? "active" : ""}" data-op-event-op="${op}" data-op-event-id="${id}" aria-pressed="${mode === op}">${label}</button>`;
+    const scheduled = mode === "schedule";
     const control = event.supportsControl === false ? `<p class="notice">${esc(event.controlReason || "该活动未开放控制。")}</p>` : `
-      <div class="gm-ops-actions">
-        <button type="button" class="quiet" data-op-event-op="on" data-op-event-id="${id}">开启</button>
-        <button type="button" class="quiet" data-op-event-op="off" data-op-event-id="${id}">关闭</button>
-        <button type="button" class="quiet" data-op-event-op="auto" data-op-event-id="${id}">恢复自动</button>
-        ${id === 312 || id === 2520 ? `<button type="button" class="quiet" data-op-event-default="${id}">初始化默认</button>` : ""}
+      <div class="gm-ops-actions event-actions">
+        <div class="seg" role="group" aria-label="${esc(event.name || "#" + id)} 状态控制">
+          ${modeButton("on", "开启")}${modeButton("off", "关闭")}${modeButton("auto", "恢复自动")}
+        </div>
+        ${id === 312 || id === 2520 ? `<button type="button" class="quiet event-reset" data-op-event-default="${id}">初始化默认</button>` : ""}
       </div>
       ${event.supportsSchedule ? `<div class="form-grid gm-ops-schedule">
         <label>定时开始（本地时间）<input type="datetime-local" step="1" data-op-event-start="${id}" value="${esc(localInputText(current && current.startsAt))}"></label>
         <label>定时结束（本地时间）<input type="datetime-local" step="1" data-op-event-end="${id}" value="${esc(localInputText(current && current.endsAt))}"></label>
-        <div class="form-actions"><small>按浏览器本地时区换算为 UTC；服务端要求开始早于结束。</small><button type="button" class="quiet" data-op-event-op="schedule" data-op-event-id="${id}">设置定时</button></div>
+        <div class="form-actions"><small>按浏览器本地时区换算为 UTC；开始须早于结束。</small><button type="button" class="quiet${scheduled ? " is-current" : ""}" data-op-event-op="schedule" data-op-event-id="${id}" aria-pressed="${scheduled}">${scheduled ? "更新定时" : "设置定时"}</button></div>
       </div>` : ""}`;
     return `<article class="gm-ops-event">
       <div class="gm-ops-event-head"><h4>${esc(event.name || "#" + id)} <small>#${id}</small></h4><div>${stateText}</div></div>
@@ -650,14 +659,52 @@
       <div class="form-actions"><small>时刻按 UTC+8；结束不含在时段内，结束可为 24:00。空数组表示该团本全关。</small><button type="button" class="primary" id="opRaidSave">保存团本时段</button></div>
     </div>`;
 
-    content.innerHTML = banner("活动与配置", "EVENT CONTROL", "活动开关、礼包活动、运行配置与团本每周时段；全部复用现有 GM 接口，保存前先确认并写入操作记录。", fmt(catalogEvents.length), "个已注册活动")
-      + panel("活动总览", eventsBody)
-      + panel("礼包活动", promoBody)
-      + panel("运行配置", configBody)
-      + panel("团本每周入场时段", raidBody);
+    const tabKeys = ["events", "promo", "config", "raid"];
+    const currentTab = tabKeys.includes(events.tab) ? events.tab : "events";
+    const tabs = [
+      ["events", "活动开关", catalogEvents.length],
+      ["promo", "礼包活动", promos.length],
+      ["config", "运行配置", CONFIG_NAMES.length],
+      ["raid", "团本时段", Object.keys(RAID_LABELS).length]
+    ];
+    const tabBar = `<div class="tabs gm-ops-tabs" role="tablist" aria-label="活动与配置分区">${tabs.map(([key, label, count]) =>
+      `<button type="button" role="tab" class="tab${key === currentTab ? " active" : ""}" id="opEventsTab-${key}" aria-selected="${key === currentTab}" aria-controls="opEventsPane-${key}" tabindex="${key === currentTab ? "0" : "-1"}" data-op-events-tab="${key}">${label}<span class="count">${count}</span></button>`).join("")}</div>`;
+    const pane = (key, title, body) => `<div class="gm-tab-pane" id="opEventsPane-${key}" role="tabpanel" aria-labelledby="opEventsTab-${key}"${key === currentTab ? "" : " hidden"}>${panel(title, body)}</div>`;
+    content.innerHTML = banner("活动与配置", "EVENT CONTROL", "管理活动开关、礼包活动、运行配置与团本每周时段；每次变更需二次确认并记录审计。", fmt(catalogEvents.length), "个已注册活动")
+      + tabBar
+      + pane("events", "活动总览", eventsBody)
+      + pane("promo", "礼包活动", promoBody)
+      + pane("config", "运行配置", configBody)
+      + pane("raid", "团本每周入场时段", raidBody);
     bindEvents();
   }
   function bindEvents() {
+    // 事件页分区：活动 / 礼包 / 运行配置 / 团本时段。切换只显隐面板，不重新请求；刷新或操作后由 state.events.tab 记住当前分区。
+    const tabs = [...document.querySelectorAll("[data-op-events-tab]")];
+    const selectTab = (key, focus = false) => {
+      state.events.tab = key;
+      tabs.forEach(tab => {
+        const on = tab.dataset.opEventsTab === key;
+        tab.classList.toggle("active", on);
+        tab.setAttribute("aria-selected", String(on));
+        tab.tabIndex = on ? 0 : -1;
+        if (on && focus) tab.focus();
+      });
+      document.querySelectorAll(".gm-tab-pane").forEach(pane => { pane.hidden = pane.id !== "opEventsPane-" + key; });
+    };
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => selectTab(tab.dataset.opEventsTab));
+      tab.addEventListener("keydown", event => {
+        if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        let next = index;
+        if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+        else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = tabs.length - 1;
+        selectTab(tabs[next].dataset.opEventsTab, true);
+      });
+    });
     document.querySelectorAll("[data-op-event-op]").forEach(button => button.addEventListener("click", () => run(async () => {
       const id = Number(button.dataset.opEventId);
       const op = button.dataset.opEventOp;
@@ -838,7 +885,7 @@
       ? failure(state.tools.quickError)
       : `<form id="opQuickItemsForm"><label>快捷物品清单（JSON 数组，最多 100 个）<textarea id="opQuickItems" class="gm-ops-json" spellcheck="false">${esc(quickText)}</textarea></label>
         <div class="form-actions"><small>每项字段：id、label（最多 30 字）、count（1–99999）、upgrade（0–31）、refine（0–99）。保存后写入数据目录 gm-quick-items.json，不进角色存档。</small><button class="primary" type="submit">保存快捷物品</button></div></form>`;
-    content.innerHTML = banner("角色工具", "CHARACTER OPERATIONS", "把角色改名/复制/删除、称号、好感、黑钻、副职业、剧情、金库与账号冒险团等已有接口接到页面；写操作仍然逐项确认并写审计。", value ? "1" : "0", "个当前角色")
+    content.innerHTML = banner("角色工具", "CHARACTER OPERATIONS", "角色身份、称号与好感、装备资格、账号金库、冒险团及快捷物品等常用操作。", value ? "1" : "0", "个当前角色")
       + panel("当前上下文", characterNotice, false)
       + characterOps
       + panel("冒险团", adventureBody)

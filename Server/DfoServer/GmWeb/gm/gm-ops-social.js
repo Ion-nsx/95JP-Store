@@ -49,7 +49,7 @@
     const value = currentDetail();
     const s = state.social;
     if (!value) {
-      content.innerHTML = banner("社交与进度", "SOCIAL & PROGRESS", "公会、婚姻、荣誉/决斗与外观解锁都走服务端 owner 锁与 revision 校验。", "0", "个当前角色")
+      content.innerHTML = banner("社交与进度", "SOCIAL & PROGRESS", "管理公会、婚姻、荣誉/决斗与外观；写操作经服务端校验并记录审计。", "0", "个当前角色")
         + panel("请选择角色", '<p class="notice">请先在上方选择账号与角色，再管理公会、婚姻、荣誉/决斗与外观。</p>', false);
       return;
     }
@@ -124,7 +124,7 @@
       </div><p class="notice">只有“解锁武器外观 / 发放武器装扮 / 全部解锁”等对应模式可以填编号；其他模式必须留空。外观要求账号离线，服务端会逐项校验资源与职业适用性。</p>
       <div class="form-actions"><small>外观修改同时写角色库存事务；失败会整体回滚。</small><button class="primary" type="submit">执行外观操作</button></div></form>`;
     }
-    content.innerHTML = banner("社交与进度", "SOCIAL & PROGRESS", "公会、婚姻、荣誉/决斗与外观解锁；全部写操作走服务端 owner 锁、revision 校验与审计。", "1", "个当前角色")
+    content.innerHTML = banner("社交与进度", "SOCIAL & PROGRESS", "管理公会、婚姻、荣誉/决斗与外观；写操作经服务端校验并记录审计。", "1", "个当前角色")
       + panel("公会与婚姻", socialBody)
       + panel("荣誉与决斗", progressBody)
       + panel("外观管理", appearanceBody);
@@ -311,15 +311,25 @@
     if (d.debugError) debugBody += failure(d.debugError);
     else if (!debug) debugBody += d.loading ? '<p class="empty-cart">正在读取调试状态…</p>' : '<p class="empty-cart">尚未读取。</p>';
     else {
-      const flag = (name, label, key, accountOnly = false) => `<div class="form-actions"><small>${esc(label)}${accountOnly ? "（账号级，仅对当前账号生效）" : "（全局）"}</small><button type="button" class="quiet" data-op-debug-key="${esc(key)}" data-op-debug-value="${debug[name] ? "off" : "on"}"${accountOnly && !account ? " disabled" : ""}>${debug[name] ? "关闭" : "开启"} ${esc(label)}</button></div>`;
-      debugBody += `<p class="notice">当前账号 ${esc(account || "-")}。调试开关直接修改运行中的服务进程，重启后恢复默认；请谨慎操作。</p>`;
-      debugBody += flag("infiniteFatigue", "无限疲劳", "infinite-fatigue", true);
-      debugBody += flag("ignoreAbsoluteExpiration", "忽略绝对到期时间", "cash-shop-expiration");
-      debugBody += flag("ignoreUsablePeriod", "忽略使用期限", "cash-shop-usable-period");
-      debugBody += flag("premiumPcRoom", "网吧身份", "pc-room");
-      debugBody += `<hr class="form-divider"><div class="gm-ops-actions"><small>旧版召唤开关：</small>`;
-      for (const [key, label] of [["summon-wangfugui", "王富贵"], ["summon-guangbing", "光兵"], ["summon-female-crusader", "女圣骑士"], ["summon-enchantress", "小魔女"]]) {
-        debugBody += `<button type="button" class="quiet" data-op-debug-key="${key}" data-op-debug-value="on">开启 ${esc(label)}</button><button type="button" class="quiet" data-op-debug-key="${key}" data-op-debug-value="off">关闭 ${esc(label)}</button>`;
+      const switchRow = (label, detail, checked, attrs, disabled = false) => `<div class="switch-row">
+        <div class="switch-copy"><strong>${esc(label)}</strong><small>${esc(detail)}</small></div>
+        <button type="button" class="switch-control" role="switch" aria-checked="${Boolean(checked)}" aria-label="${esc(label)}：${checked ? "已开启" : "已关闭"}"${attrs}${disabled ? " disabled" : ""}>
+          <span class="switch-state">${checked ? "已开启" : "已关闭"}</span><span class="switch${checked ? " on" : ""}" aria-hidden="true"></span>
+        </button></div>`;
+      const flag = (name, label, key, accountOnly = false) => switchRow(label,
+        accountOnly ? "账号级 · 仅对当前账号生效；切换后立即生效，重启恢复默认" : "全局 · 切换后立即生效，重启恢复默认",
+        Boolean(debug[name]), ` data-op-debug-key="${esc(key)}" data-op-debug-value="${debug[name] ? "off" : "on"}"`, accountOnly && !account);
+      debugBody += `<p class="notice">当前账号 <strong>${esc(account || "-")}</strong>。调试开关直接修改运行中的服务进程，重启后恢复默认；切换前会二次确认。</p>`;
+      debugBody += `<div class="switch-list">`
+        + flag("infiniteFatigue", "无限疲劳", "infinite-fatigue", true)
+        + flag("ignoreAbsoluteExpiration", "忽略绝对到期时间", "cash-shop-expiration")
+        + flag("ignoreUsablePeriod", "忽略使用期限", "cash-shop-usable-period")
+        + flag("premiumPcRoom", "网吧身份", "pc-room")
+        + `</div>`;
+      debugBody += `<div class="switch-section-title"><h4>旧版召唤开关</h4><span class="gm-ops-subtle">兼容旧流程的召唤入口，按实际状态显示</span></div><div class="switch-list">`;
+      for (const [key, field, label] of [["summon-wangfugui", "summonWangFugui", "王富贵"], ["summon-guangbing", "summonGuangbing", "光兵"], ["summon-female-crusader", "summonFemaleCrusader", "女圣骑士"], ["summon-enchantress", "summonEnchantress", "小魔女"]]) {
+        const checked = Boolean(debug[field]);
+        debugBody += switchRow(label, "旧版召唤开关", checked, ` data-op-debug-key="${key}" data-op-debug-value="${checked ? "off" : "on"}"`);
       }
       debugBody += `</div>`;
     }
@@ -339,7 +349,7 @@
       <div class="form-actions"><small>支援配置会先校验所选档次的 PVF 资源，再原子保存；辅助最多 1 个，协同最多 2 个。</small><button type="button" class="quiet" data-op-support-off>清空支援兵</button><button type="submit" class="primary">保存支援兵配置</button></div></form>`;
       supportBody += `<hr class="form-divider"><div class="gm-ops-checks">${(Array.isArray(support.profiles) ? support.profiles : []).map(p => `<span>${esc(p.companion)} · ${esc(p.tier)} · 模板 ${esc(p.templateId)} · ${esc(p.setName)} 套装 · Lv.${esc(p.level)}</span>`).join("")}</div>`;
     }
-    content.innerHTML = banner("调试与支援兵", "DEBUG & SUPPORT", "全局/账号调试开关与支援兵配置；仅修改运行中进程状态，不写角色存档。", debug ? "ONLINE" : "—", "调试状态")
+    content.innerHTML = banner("调试与支援兵", "DEBUG & SUPPORT", "调整运行中的全局/账号调试开关与支援兵配置；重启后恢复默认。", debug ? "ONLINE" : "—", "调试状态")
       + panel("调试开关", debugBody)
       + panel("支援兵配置", supportBody);
     bindDebug();
