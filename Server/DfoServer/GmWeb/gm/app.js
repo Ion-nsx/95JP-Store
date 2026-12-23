@@ -879,11 +879,11 @@ function renderGrantCart() {
   const total = rows.reduce((sum, row) => sum + (Number(row.count) || 0), 0);
   foot.innerHTML = `<div class="grant-cart-mode"><span class="gm-ops-subtle">发放方式</span><div class="seg" role="group" aria-label="发放方式"><button type="button" class="${mode === "direct" ? "active" : ""}" data-cart-mode="direct" aria-pressed="${mode === "direct"}">直接入包</button><button type="button" class="${mode === "mail" ? "active" : ""}" data-cart-mode="mail" aria-pressed="${mode === "mail"}">邮件发送</button></div></div>
     <p class="cart-note">${mode === "mail" ? "每件物品单独发送一封邮件，在线也可；逐件提交并分别写审计。" : "直接入包要求角色离线；逐件提交，在线角色会被服务端拒绝。"}中途失败会停止，已成功的物品不会回滚。</p>
-    <div class="cart-summary"><span>共 ${rows.length} 种物品 · 合计 ${number(total)} 件</span><button type="button" class="text-button" data-cart-clear>清空清单</button></div>
+    <div class="cart-summary"><span data-cart-summary>共 ${rows.length} 种物品 · 合计 ${number(total)} 件</span><button type="button" class="text-button" data-cart-clear>清空清单</button></div>
     <button type="button" class="primary" id="grantCartSubmit"${value ? "" : " disabled"}>${value ? "批量发放" : "请先选择角色"}（${rows.length} 种）</button>`;
 }
 
-function syncGrantCartUi() {
+function syncGrantCartUi(options = {}) {
   const count = grantCart.length;
   const badge = $("#grantCartBadge");
   if (badge) { badge.hidden = count === 0; badge.textContent = String(count); }
@@ -901,7 +901,14 @@ function syncGrantCartUi() {
     button.textContent = inCart ? "已在清单" : "加入清单";
     button.title = inCart ? "已在发放清单，点击查看" : "加入发放清单";
   });
-  if ($("#grantCart") && !$("#grantCart").hidden) renderGrantCart();
+  if (options.rerenderCart !== false && $("#grantCart") && !$("#grantCart").hidden) renderGrantCart();
+}
+
+function updateGrantCartSummary() {
+  const summary = document.querySelector("[data-cart-summary]");
+  if (!summary) return;
+  const total = grantCart.reduce((sum, row) => sum + (Number(row.count) || 0), 0);
+  summary.textContent = `共 ${grantCart.length} 种物品 · 合计 ${number(total)} 件`;
 }
 
 function openGrantCart() {
@@ -967,9 +974,11 @@ function changeCartCount(id, delta) {
   if (!row || row.kind === "equipment") return;
   setCartCount(row, (Number(row.count) || 1) + delta);
   saveGrantCart();
-  syncGrantCartUi();
+  // 只更新这一行的数量与底部合计，避免整张清单重建造成闪屏、图标重载和焦点跳动。
+  syncGrantCartUi({ rerenderCart: false });
   const input = document.querySelector(`[data-cart-count="${row.id}"]`);
-  if (input) input.focus({ preventScroll: true });
+  if (input) input.value = String(row.count);
+  updateGrantCartSummary();
 }
 
 function bindGrantCart() {
@@ -1002,9 +1011,9 @@ function bindGrantCart() {
     if (!row) return;
     setCartCount(row, input.value);
     saveGrantCart();
-    syncGrantCartUi();
-    const fresh = document.querySelector(`[data-cart-count="${row.id}"]`);
-    if (fresh) fresh.focus({ preventScroll: true });
+    syncGrantCartUi({ rerenderCart: false });
+    input.value = String(row.count);
+    updateGrantCartSummary();
   });
   document.addEventListener("keydown", event => {
     if (drawer.hidden) return;
