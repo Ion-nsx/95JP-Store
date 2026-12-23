@@ -154,6 +154,7 @@ async function loadStatus() {
   status = value;
   setConnection(true, "PID " + value.pid + " · " + value.serverDirectory);
   $("#status").textContent = `本机 ${shortPath(value.serverDirectory) || "未知存档目录"} · 在线 ${value.online ?? 0} · GM 网页端口 ${value.gmWebPort}`;
+  $("#status").title = $("#status").textContent;
   setSync(`心跳正常 · PID ${value.pid} · 频道 ${value.channelPort} / 游戏 ${value.gamePort} · ${clock()}`);
   return value;
 }
@@ -220,6 +221,7 @@ async function loadDetail(emptyMessage) {
     inventoryView = { key: "", data: null, loading: false, error: "" };
     mailboxView = { key: "", data: null, loading: false, error: "" };
     $("#recipientDetails").textContent = emptyMessage || "此账号尚未创建角色。";
+    $("#recipientDetails").title = $("#recipientDetails").textContent;
     syncGrantCartUi();
     return;
   }
@@ -238,6 +240,7 @@ async function loadDetail(emptyMessage) {
     careerDirty = true;
   }
   $("#recipientDetails").textContent = `当前角色 #${value.id} · ${value.account} / ${value.name} · Lv.${value.level} · 版本 ${value.revision} · 可执行 GM 写操作`;
+  $("#recipientDetails").title = $("#recipientDetails").textContent;
   syncGrantCartUi();
 }
 
@@ -251,6 +254,7 @@ async function reloadCharacter() {
   const option = [...$("#characters").options].find(row => row.value === String(value.id));
   if (option) option.textContent = `${value.name} · Lv.${value.level}`;
   $("#recipientDetails").textContent = `当前角色 #${value.id} · ${value.account} / ${value.name} · Lv.${value.level} · 版本 ${value.revision} · 可执行 GM 写操作`;
+  $("#recipientDetails").title = $("#recipientDetails").textContent;
   syncGrantCartUi();
   render();
 }
@@ -272,8 +276,8 @@ function mapPanel() {
   const opsBody = `<div class="table-wrap"><table><thead><tr><th>操作</th><th>方法</th><th>本服接口</th><th>说明</th></tr></thead><tbody>`
     + GmApi.OPERATIONS.map(row => `<tr><td><code>${esc(row.id)}</code></td><td>${esc(row.method)}</td><td><code>${esc(row.target)}</code></td><td>${esc(row.note)}</td></tr>`).join("")
     + `</tbody></table></div>`;
-  return `<section class="panel panel-wide"><div class="panel-head"><h3>接口映射</h3></div><div class="panel-body">${readBody}${opsBody}` +
-    `<p class="notice">映射与响应归一写在 <code>/gm/gm-api-adapter.js</code>；写请求固定带 <code>X-GM-Request: 1</code>、同源 Origin 与 <code>confirm: true</code>，服务端逐项写审计。</p></div></section>`;
+  return `<details class="panel panel-wide panel-fold"><summary><span class="fold-title">接口映射</span><span class="fold-hint">开发参考 · 点击展开</span></summary><div class="panel-body">${readBody}${opsBody}` +
+    `<p class="notice">映射与响应归一写在 <code>/gm/gm-api-adapter.js</code>；写请求固定带 <code>X-GM-Request: 1</code>、同源 Origin 与 <code>confirm: true</code>，服务端逐项写审计。</p></div></details>`;
 }
 
 function walletPanel(value) {
@@ -441,7 +445,6 @@ function renderOverview() {
     ${walletPanel(value)}
     ${statsPanel(value)}
     ${panel("角色摘要", `<p class="notice">${esc(value.summary || "没有读到 account show 摘要。")}</p><p class="muted">位置 ${esc(parsed.position || "-")} · 剧情进度 ${number(parsed.story)}</p>`)}
-    ${panel("尚未单列页面", `<ul class="gm-off-list"><li>试衣间：纸娃娃合成预览（后端 /portrait 可读，前端未做试穿工作台）</li><li>高级物品筛选：词条 / 期限 / 技能职业等组合筛选</li><li>礼包套装邮件：/api/mail/set 与 /api/direct/set</li><li>账号钱包汇总之外的货币账户明细批量操作</li></ul><p class="notice">侧栏已接通账号管理、在线玩家、活动与配置、角色工具、社交与进度、调试与支援兵；背包/邮箱写操作在对应页面内。</p>`, false)}
     ${mapPanel()}`;
   bindOverviewForms(value);
 }
@@ -1670,6 +1673,8 @@ function bindShell() {
     run(async () => {
       await loadAccounts();
       await refreshActiveReadView();
+      const finder = $("#accountFinder");
+      if (finder) finder.open = false;
       render();
       if (window.GmOps && window.GmOps.pages.includes(page)) await window.GmOps.refresh(page);
     });
@@ -1687,8 +1692,6 @@ function bindShell() {
     if (window.GmOps && window.GmOps.pages.includes(page)) await window.GmOps.refresh(page);
   });
   $("#refresh").onclick = () => run(refreshCurrent);
-  $("#syncNow").onclick = () => run(refreshCurrent);
-  $("#floatingRefresh").onclick = () => run(refreshCurrent);
   $("#dismissFeedback").onclick = () => feedback("");
   const syncThemeLabel = () => {
     const next = document.documentElement.dataset.theme === "dark" ? "浅色" : "深色";
@@ -1739,9 +1742,13 @@ function bindShell() {
     setSync(autoSync ? "心跳已开启 · 等待下一次探测" : "心跳已暂停");
   };
   document.addEventListener("click", event => {
+    const finder = $("#accountFinder");
+    if (finder && finder.open && !finder.contains(event.target)) finder.open = false;
     if (event.target.closest("[data-refresh-local]")) run(refreshCurrent);
   });
   document.addEventListener("keydown", event => {
+    const finder = $("#accountFinder");
+    if (event.key === "Escape" && finder && finder.open) { finder.open = false; return; }
     if (event.altKey && event.key.toLowerCase() === "r") {
       const scrim = $("#confirmScrim");
       if (scrim && !scrim.hidden) return;

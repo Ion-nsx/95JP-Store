@@ -52,7 +52,6 @@
     <div class="nav-label">角色管理</div>
     <button type="button" data-page="overview" class="active" aria-current="page"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>角色概览</button>
     <button type="button" data-page="catalog"><svg class="ico" aria-hidden="true"><use href="#i-box"/></svg>物品资源库</button>
-    <button type="button" data-page="wardrobe" disabled title="本批未接通：试衣间"><svg class="ico" aria-hidden="true"><use href="#i-spark"/></svg>试衣间</button>
     <button type="button" data-page="inventory"><svg class="ico" aria-hidden="true"><use href="#i-bag"/></svg>背包与装备</button>
     <button type="button" data-page="mailbox"><svg class="ico" aria-hidden="true"><use href="#i-mail"/></svg>角色邮箱</button>
     <button type="button" data-page="quests"><svg class="ico" aria-hidden="true"><use href="#i-quest"/></svg>任务管理</button>
@@ -79,54 +78,44 @@
       <button type="button" class="icon-btn" id="menuBtn" aria-label="打开导航" aria-controls="rail" aria-expanded="false"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
       <span>GM 工作台</span><span class="sep" aria-hidden="true">/</span><b id="pageTitle">角色概览</b>
     </div>
+    <span id="syncText" class="topbar-sync" role="status">正在连接…</span>
     <div class="top-actions">
       <span id="connectionStatus" class="local-badge status-pill"><i></i> 正在连接</span>
       <button type="button" id="grantCartOpen" class="icon-btn cart-trigger" title="发放清单" aria-label="打开发放清单" aria-controls="grantCart" aria-expanded="false"><svg class="ico" aria-hidden="true"><use href="#i-bag"/></svg><span id="grantCartBadge" class="cart-badge" hidden>0</span></button>
-      <button type="button" id="refresh" class="icon-btn" title="刷新当前数据" aria-label="刷新当前数据"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+      <button type="button" id="refresh" class="icon-btn" title="刷新当前数据 · Alt+R" aria-label="刷新当前数据"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg></button>
       <button type="button" id="theme" class="icon-btn theme-button" title="切换明暗主题" aria-label="切换明暗主题"><svg class="ico theme-moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="ico theme-sun" aria-hidden="true"><use href="#i-sun"/></svg></button>
     </div>
   </header>
   <main class="content" id="mainContent">
-    <section class="page-head">
-      <div>
-        <p class="eyebrow">OPERATIONS / S5A9</p>
-        <h1 id="pageHeading" class="headline-l">角色概览</h1>
-        <p id="status" class="muted">正在连接服务端…</p>
-      </div>
-      <div class="page-meta"><span class="chip tertiary">S5A9</span><span class="chip">本地写操作 · 全程审计</span></div>
-    </section>
-    <section class="context-panel" aria-label="当前账号与角色">
-      <div class="context-row">
-        <div class="account-picker">
-          <label for="accountQuery">查找登录账号</label>
+    <h1 id="pageHeading" class="sr-only">角色概览</h1>
+    <section class="workspace-bar" aria-label="当前账号与角色">
+      <div class="workspace-pickers">
+        <label class="workspace-field"><span>账号</span><select id="accounts" aria-label="选择登录账号"></select></label>
+        <label class="workspace-field"><span>角色</span><select id="characters" aria-label="选择角色"></select></label>
+        <details class="account-finder" id="accountFinder">
+          <summary title="按登录账号名查找">查找账号</summary>
           <form id="accountSearchForm" class="search">
-            <input id="accountQuery" placeholder="输入登录账号（仅按账号名过滤）" autocomplete="off">
+            <input id="accountQuery" placeholder="登录账号名" autocomplete="off" aria-label="按账号名查找">
             <button id="accountSearch" type="submit" class="quiet">查找</button>
           </form>
-          <select id="accounts" aria-label="选择登录账号"></select>
-        </div>
-        <div class="selected-account"><small>当前管理角色</small><select id="characters" aria-label="选择角色"></select></div>
+        </details>
       </div>
-      <p id="recipientDetails" class="recipient-details">请选择账号与角色。</p>
+      <div class="workspace-info">
+        <p id="recipientDetails" class="recipient-details">请选择账号与角色。</p>
+        <p id="status" class="muted work-status">正在连接服务端…</p>
+      </div>
+      <div class="workspace-actions">
+        <button type="button" id="autoSync" class="text-button" aria-pressed="true">心跳：开</button>
+      </div>
     </section>
     <section id="feedback" class="feedback" role="status" hidden>
       <span id="feedbackText"></span>
       <button id="dismissFeedback" class="quiet" aria-label="关闭提示">关闭</button>
     </section>
-    <div class="sync-bar">
-      <span id="syncText" role="status">正在连接…</span>
-      <div>
-        <button type="button" id="autoSync" class="text-button" aria-pressed="true">心跳：开</button>
-        <button type="button" id="syncNow" class="quiet">更新当前页</button>
-        <kbd>Alt R</kbd>
-      </div>
-    </div>
     <div id="content" aria-live="polite"></div>
-    <footer class="page-footer"><span>ARAD / S5A9 GM</span><span>本地写操作 · 所有操作二次确认并写审计</span></footer>
   </main>
 </div>
 </div>
-<button id="floatingRefresh" class="fab" type="button" title="更新当前页 · Alt+R" aria-label="更新当前页"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg><span>更新</span></button>
 <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
 <div class="grant-cart-scrim" id="grantCartScrim" hidden></div>
 <aside class="grant-cart" id="grantCart" role="dialog" aria-modal="true" aria-labelledby="grantCartTitle" hidden>
