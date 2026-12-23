@@ -270,6 +270,8 @@ internal static partial class GmWebServerTests
             gmApp.Contains("await confirmAction(") && gmApp.Contains("confirmScrim") && gmOps.Contains("await confirmAction(") && gmSocial.Contains("await confirmAction(") &&
             gmPage.Contains("id=\"grantCart\"") && gmPage.Contains("id=\"grantCartOpen\"") && gmApp.Contains("submitGrantCart") && gmApp.Contains("addGrantCartItem") && gmCss.Contains(".grant-cart"),
             "GM 工作台已切换为 MD3E：令牌集中、组件覆盖既有页面标记、写操作确认改为页内对话框、物品资源库支持右侧发放清单批量发放");
+        TestCheck.That(gmApp.Contains("catalogKind") && gmApp.Contains("auditFilterForm") && gmApp.Contains("auditCsvUrl") && gmApp.Contains("is-busy") && gmApp.Contains("scope-blocked") && gmCss.Contains("@keyframes busySlide"),
+            "GM 工作台 V6：资源库筛选、操作记录筛选/分页/导出、可见操作进度与角色上下文导航状态");
         foreach (string path in new[] { "/gm/missing.js", "/gm/../appsettings.json", "/gm/styles.css/extra" })
             TestCheck.That((await http.GetAsync(path)).StatusCode == HttpStatusCode.NotFound, "GM 静态只允许内嵌白名单文件：" + path);
         string[] embeddedPages = ["DfoServer.GmWeb.recharge.html", "DfoServer.GmWeb.client.includeImg.htm",

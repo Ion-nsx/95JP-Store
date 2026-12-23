@@ -326,7 +326,7 @@
         + flag("ignoreUsablePeriod", "忽略使用期限", "cash-shop-usable-period")
         + flag("premiumPcRoom", "网吧身份", "pc-room")
         + `</div>`;
-      debugBody += `<div class="switch-section-title"><h4>旧版召唤开关</h4><span class="gm-ops-subtle">兼容旧流程的召唤入口，按实际状态显示</span></div><div class="switch-list">`;
+      debugBody += `<div class="switch-section-title"><h3>旧版召唤开关</h3><span class="gm-ops-subtle">兼容旧流程的召唤入口，按实际状态显示</span></div><div class="switch-list">`;
       for (const [key, field, label] of [["summon-wangfugui", "summonWangFugui", "王富贵"], ["summon-guangbing", "summonGuangbing", "光兵"], ["summon-female-crusader", "summonFemaleCrusader", "女圣骑士"], ["summon-enchantress", "summonEnchantress", "小魔女"]]) {
         const checked = Boolean(debug[field]);
         debugBody += switchRow(label, "旧版召唤开关", checked, ` data-op-debug-key="${key}" data-op-debug-value="${checked ? "off" : "on"}"`);

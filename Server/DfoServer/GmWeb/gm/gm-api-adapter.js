@@ -251,9 +251,36 @@ globalThis.GmApi = (() => {
     return character(hit.account, hit.name);
   }
 
-  async function audit(limit = 200) {
-    const rows = await call("/api/audit?limit=" + encode(limit));
-    const items = (Array.isArray(rows) ? rows : []).map(row => ({
+  async function audit(options = 200) {
+    const input = typeof options === "number" ? { limit: options } : (options || {});
+    const page = Number(input.page);
+    const paged = Number.isSafeInteger(page) && page > 0;
+    const pageSize = Math.min(Math.max(Number(input.pageSize) || 50, 1), 500);
+    const query = new URLSearchParams();
+    if (paged) { query.set("page", String(page)); query.set("pageSize", String(pageSize)); }
+    else query.set("limit", String(Math.min(Math.max(Number(input.limit) || 200, 1), 5000)));
+    for (const key of ["account", "action", "from", "to", "ok"]) {
+      const value = input[key];
+      if (value !== undefined && value !== null && String(value).trim() !== "") query.set(key, String(value).trim());
+    }
+    // 分页走 page/pageSize，服务端用 X-Total-Count 返回过滤后的总数；旧调用 audit(limit) 仍返回前 limit 条。
+    let response;
+    try {
+      response = await fetch("/api/audit?" + query.toString(), { cache: "no-store", credentials: "same-origin", headers: { Accept: "application/json" } });
+    } catch (cause) {
+      throw Object.assign(new Error("无法连接本机 GM 服务，请确认服务端仍在运行。"), { status: 0, definitive: false, cause });
+    }
+    let payload;
+    try { payload = await response.json(); }
+    catch {
+      throw Object.assign(new Error("管理服务返回了不完整的响应（HTTP " + response.status + "）。"), { status: response.status, definitive: [400, 403, 404, 409].includes(response.status) });
+    }
+    if (!response.ok || (payload && typeof payload === "object" && !Array.isArray(payload) && payload.ok === false)) {
+      throw Object.assign(new Error((payload && payload.error) || "操作失败（HTTP " + response.status + "）"), { status: response.status, definitive: [400, 403, 404, 409].includes(response.status) || response.status < 500 });
+    }
+    let rows = Array.isArray(payload) ? payload : [];
+    if (!Array.isArray(payload) && payload && typeof payload === "object" && Array.isArray(payload.data)) rows = payload.data;
+    const items = rows.map(row => ({
       at: row.time || row.at || "",
       characterId: row.target || row.characterId || "",
       action: row.action || "",
@@ -262,13 +289,24 @@ globalThis.GmApi = (() => {
       operator: row.operator || "",
       command: row.command || ""
     }));
-    return { items, total: items.length };
+    let total = items.length;
+    if (paged) {
+      const header = response.headers && typeof response.headers.get === "function" ? response.headers.get("X-Total-Count") : null;
+      const parsed = Number(header);
+      if (Number.isFinite(parsed) && parsed >= 0) total = parsed;
+    }
+    return { items, total, page: paged ? page : 1, pageSize: paged ? pageSize : items.length };
   }
 
-  async function items(q = "", offset = 0, pageSize = 50) {
+  async function items(q = "", offset = 0, pageSize = 50, filters = {}) {
     const start = Number.isSafeInteger(offset) && offset > 0 ? offset : 0;
     const size = Math.min(Math.max(Number(pageSize) || 50, 1), 200);
     const query = new URLSearchParams({ q: String(q || ""), offset: String(start), pageSize: String(size) });
+    // 服务端 /api/items/search 已支持这些参数：kind=e|s、rarity=0..、min/max 等级、sort=id|-id|level|-level|rarity|-rarity|name。
+    for (const key of ["kind", "rarity", "min", "max", "sort"]) {
+      const value = filters && filters[key];
+      if (value !== undefined && value !== null && String(value).trim() !== "") query.set(key, String(value).trim());
+    }
     const data = await call("/api/items/search?" + query.toString());
     const rows = Array.isArray(data.items) ? data.items : [];
     const total = Number(data.total) || rows.length;

@@ -107,7 +107,7 @@
     const row = selectedAccountRow();
     const query = String(acc.query || "").trim().toLowerCase();
     const visible = acc.rows.filter(item => !query || item.account.toLowerCase().includes(query));
-    const listBody = `<form id="opAccountFilterForm" class="search"><input id="opAccountFilter" value="${esc(acc.query)}" placeholder="按账号名筛选"><button class="quiet" type="submit">筛选</button></form>
+    const listBody = `<form id="opAccountFilterForm" class="search"><input id="opAccountFilter" value="${esc(acc.query)}" placeholder="按账号名筛选" aria-label="按账号名筛选"><button class="quiet" type="submit">筛选</button></form>
       ${!visible.length ? '<p class="empty-cart">没有匹配的账号。</p>' : `<div class="table-wrap"><table><thead><tr><th>登录账号</th><th>状态</th><th>角色数</th><th>账号版本</th><th>操作</th></tr></thead><tbody>${visible.map(item => `<tr>
         <td><strong>${esc(item.account)}</strong></td>
         <td>${item.disabled ? '<span class="pill danger">已禁用</span>' : '<span class="pill">正常</span>'}</td>
@@ -152,7 +152,7 @@
           <button type="button" class="${row.disabled ? "quiet" : "danger-button"}" data-op-account-status="${row.disabled ? "enable" : "disable"}">${row.disabled ? "启用账号" : "禁用账号"}</button>
         </div>
         <hr class="form-divider">
-        <h4>账号支援角色</h4>
+        <h3>账号支援角色</h3>
         ${supportBody}`;
     }
     content.innerHTML = banner("账号管理", "ACCOUNT ADMIN", "注册账号、修改密码、启用或禁用账号，以及配置账号支援角色。", fmt(acc.rows.length), "个账号")
@@ -311,11 +311,11 @@
     return panel("物品删除 / 清空 / 编辑", `
       <p class="notice">删除与清空不可恢复；角色在线时勾选“先小退”才会自动回到选角后重试。编辑只提交与当前值不同的字段。</p>
       <label class="checkbox-label"><input type="checkbox" id="opInvReturnFirst"><span>角色在线时先强制小退（returnFirst）</span></label>
-      <h4>删除物品</h4>
+      <h3>删除物品</h3>
       ${deleteList}
       <div class="form-actions"><small>一次最多 20 件；服务端会再次检查锁定与删除规则。</small><button type="button" class="danger-button" id="opInvDelete"${deletable.length ? "" : " disabled"}>删除选中</button></div>
       <hr class="form-divider">
-      <h4>清空容器</h4>
+      <h3>清空容器</h3>
       <div class="form-grid">
         <label>容器<select id="opInvContainer">
           <option value="0">主背包（Main）</option>
@@ -328,7 +328,7 @@
       </div>
       <div class="form-actions"><small>清空后不能撤销。</small><button type="button" class="danger-button" id="opInvClear">清空该容器</button></div>
       <hr class="form-divider">
-      <h4>编辑物品</h4>
+      <h3>编辑物品</h3>
       <div class="form-grid">
         <label>物品<select id="opInvEditSelect"><option value="">选择要编辑的物品</option>${editOptions}</select></label>
         <label>强化等级（0–31）<input id="opInvEditUpgrade" type="number" min="0" max="31" placeholder="留空不改"></label>
@@ -467,7 +467,7 @@
         <button type="button" class="quiet" id="opMailDeleteAll">清理全部可删除邮件</button>
       </div>
       <hr class="form-divider">
-      <h4>发送金币邮件</h4>
+      <h3>发送金币邮件</h3>
       <form id="opMailGoldForm">
         <div class="form-grid">
           <label>金币（1–2000000000）<input id="opMailGold" type="number" min="1" max="2000000000"></label>
@@ -599,7 +599,7 @@
         <div class="form-actions"><small>按浏览器本地时区换算为 UTC；开始须早于结束。</small><button type="button" class="quiet${scheduled ? " is-current" : ""}" data-op-event-op="schedule" data-op-event-id="${id}" aria-pressed="${scheduled}">${scheduled ? "更新定时" : "设置定时"}</button></div>
       </div>` : ""}`;
     return `<article class="gm-ops-event">
-      <div class="gm-ops-event-head"><h4>${esc(event.name || "#" + id)} <small>#${id}</small></h4><div>${stateText}</div></div>
+      <div class="gm-ops-event-head"><h3>${esc(event.name || "#" + id)} <small>#${id}</small></h3><div>${stateText}</div></div>
       ${event.purpose ? `<p>${esc(event.purpose)}</p>` : ""}
       ${event.conditions ? `<p class="gm-ops-subtle">条件：${esc(event.conditions)}</p>` : ""}
       ${control}
@@ -631,14 +631,14 @@
         <td>${esc(row.reason || row.controlReason || "-")}</td><td>${esc(row.revision ?? "-")}</td>
         <td><button type="button" class="quiet" data-op-promotion="${index}"${row.supportsControl ? "" : " disabled"}>${row.enabled ? "停用" : "启用"}</button></td>
       </tr>`).join("")}</tbody></table></div>` : '<p class="empty-cart">服务端没有可控制的礼包活动。</p>'}
-      ${businesses.length ? `<h4>关联业务（只读）</h4><div class="table-wrap"><table><thead><tr><th>业务</th><th>说明</th><th>状态</th></tr></thead><tbody>${businesses.map(row => `<tr><td>${esc(row.name || row.key || "-")}</td><td>${esc(row.purpose || "")}</td><td>${row.supportsControl ? "可控制" : esc(row.controlReason || "只读")}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
+      ${businesses.length ? `<h3>关联业务（只读）</h3><div class="table-wrap"><table><thead><tr><th>业务</th><th>说明</th><th>状态</th></tr></thead><tbody>${businesses.map(row => `<tr><td>${esc(row.name || row.key || "-")}</td><td>${esc(row.purpose || "")}</td><td>${row.supportsControl ? "可控制" : esc(row.controlReason || "只读")}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
 
     const configBody = CONFIG_NAMES.map(name => {
-      if (events.configErrors[name]) return `<div class="gm-ops-config"><h4>${esc(CONFIG_LABELS[name])} <small>${esc(name)}</small></h4>${failure(events.configErrors[name])}</div>`;
+      if (events.configErrors[name]) return `<div class="gm-ops-config"><h3>${esc(CONFIG_LABELS[name])} <small>${esc(name)}</small></h3>${failure(events.configErrors[name])}</div>`;
       const data = events.configs[name];
-      if (!data) return `<div class="gm-ops-config"><h4>${esc(CONFIG_LABELS[name])} <small>${esc(name)}</small></h4><p class="empty-cart">尚未读取。</p></div>`;
+      if (!data) return `<div class="gm-ops-config"><h3>${esc(CONFIG_LABELS[name])} <small>${esc(name)}</small></h3><p class="empty-cart">尚未读取。</p></div>`;
       return `<div class="gm-ops-config">
-        <h4>${esc(CONFIG_LABELS[name])} <small>${esc(name)}</small> <span class="pill">版本 ${esc(data.revision)}</span></h4>
+        <h3>${esc(CONFIG_LABELS[name])} <small>${esc(name)}</small> <span class="pill">版本 ${esc(data.revision)}</span></h3>
         <p class="gm-ops-subtle">${esc(configMeta(name, data))}</p>
         <label>运行配置 JSON<textarea id="opConfig-${esc(name)}" class="gm-ops-json" spellcheck="false">${esc(JSON.stringify(configDraft(name, data), null, 2))}</textarea></label>
         <div class="form-actions"><small>保存使用 expectedRevision=${esc(data.revision)}；配置被其他操作修改时会拒绝。</small><button type="button" class="primary" data-op-config-save="${esc(name)}">保存 ${esc(CONFIG_LABELS[name])}</button></div>
@@ -652,7 +652,7 @@
     else raidBody = `<div id="opRaidEditor">${Object.keys(RAID_LABELS).map(key => {
       const rows = Array.isArray(raids[key]) ? raids[key] : [];
       return `<div class="gm-ops-raid" data-op-raid="${key}">
-        <h4>${esc(RAID_LABELS[key])} <small>${esc(key)}</small> <button type="button" class="quiet" data-op-raid-add="${key}">添加时段</button></h4>
+        <h3>${esc(RAID_LABELS[key])} <small>${esc(key)}</small> <button type="button" class="quiet" data-op-raid-add="${key}">添加时段</button></h3>
         <div class="table-wrap"><table><thead><tr><th>星期</th><th>开始（UTC+8）</th><th>结束（UTC+8）</th><th>操作</th></tr></thead><tbody>${rows.map(raidRowHtml).join("")}</tbody></table></div>
       </div>`;
     }).join("")}

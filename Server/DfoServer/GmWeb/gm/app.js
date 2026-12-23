@@ -12,10 +12,11 @@ let accountRows = [];
 let characterRows = [];
 let detail = null;
 let audit = null;
+let auditView = { account: "", action: "", ok: "", from: "", to: "", page: 1, pageSize: 50, total: 0 };
 let autoSync = true;
 let heartbeatTimer = null;
 let busy = false;
-let catalog = { q: "", offset: 0, size: 50, total: 0, items: [], next: -1, searched: false, loading: false };
+let catalog = { q: "", offset: 0, size: 50, total: 0, items: [], next: -1, searched: false, loading: false, filters: { kind: "", rarity: "", min: "", max: "", sort: "" } };
 let inventoryView = { key: "", data: null, loading: false, error: "" };
 let mailboxView = { key: "", data: null, loading: false, error: "" };
 let inventoryDirty = true;
@@ -137,6 +138,18 @@ async function run(work) {
   if (busy) return;
   busy = true;
   document.body.setAttribute("aria-busy", "true");
+  const active = document.activeElement;
+  const clicked = active && active.closest && active.closest("#content button, #grantCart button, #rail button, .workspace-actions button, .dialog-foot button");
+  // 可点击的普通按钮视为一次提交；页签、导航、刷新等即时动作只显示顶部进度条。
+  const pending = clicked && !clicked.matches("[data-op-events-tab], [data-op-debug-key], [data-op-open], #previous, #next, #refresh, #syncNow, #grantCartOpen, #grantCartClose, #menuBtn, #theme, #autoSync, [data-refresh-local], .quest-chip, .nav button, .tab");
+  const label = pending ? String((clicked.getAttribute("aria-label") || clicked.textContent) || "").replace(/\s+/g, " ").trim() : "";
+  const submit = document.querySelector("#grantCartSubmit");
+  if (pending) {
+    clicked.classList.add("is-pending");
+    clicked.setAttribute("aria-busy", "true");
+  }
+  document.body.classList.add(pending ? "is-pending" : "is-busy");
+  if (pending) setSync("正在提交，请稍候…"); else setSync("正在读取最新数据…");
   try {
     await work();
   } catch (error) {
@@ -146,6 +159,12 @@ async function run(work) {
   } finally {
     busy = false;
     document.body.removeAttribute("aria-busy");
+    document.body.classList.remove("is-busy", "is-pending");
+    if (pending && clicked.isConnected) {
+      clicked.classList.remove("is-pending");
+      clicked.removeAttribute("aria-busy");
+    }
+    if (status) setSync(`心跳正常 · PID ${status.pid} · 频道 ${status.channelPort} / 游戏 ${status.gamePort} · ${clock()}`);
   }
 }
 
@@ -261,11 +280,11 @@ async function reloadCharacter() {
 
 function panel(title, body, refreshable = true) {
   const refresh = refreshable ? '<button type="button" class="panel-refresh" data-refresh-local title="更新当前数据" aria-label="更新数据">↻</button>' : "";
-  return `<section class="panel"><div class="panel-head"><h3>${esc(title)}</h3>${refresh}</div><div class="panel-body">${body}</div></section>`;
+  return `<section class="panel"><div class="panel-head"><h2>${esc(title)}</h2>${refresh}</div><div class="panel-body">${body}</div></section>`;
 }
 
 function emptyPanel(message) {
-  return panel("请选择角色", `<p>${esc(message || "请选择账号与角色后开始管理。")}</p><p class="notice">在页面顶部选择「登录账号」与「管理角色」后，本页会自动加载对应数据。</p>`);
+  return panel("请选择角色", `<p>${esc(message || "请选择账号与角色后开始管理。")}</p><p class="notice">在页面顶部选择「登录账号」与「管理角色」后，本页会自动加载对应数据。</p><div class="form-actions"><button type="button" class="primary" data-empty-select-account>选择账号与角色</button></div>`);
 }
 
 function mapPanel() {
@@ -692,10 +711,25 @@ function catalogProgress() {
   return `找到 ${number(catalog.total)} 项 · 当前 ${start}–${number(catalog.offset + catalog.items.length)} 项`;
 }
 
+function catalogSelectOptions(rows, value) {
+  return rows.map(([key, label]) => `<option value="${esc(key)}"${String(value) === String(key) ? " selected" : ""}>${esc(label)}</option>`).join("");
+}
+
+function readCatalogFilters() {
+  const current = catalog.filters || {};
+  catalog.filters = {
+    kind: $("#catalogKind") ? $("#catalogKind").value : current.kind,
+    rarity: $("#catalogRarity") ? $("#catalogRarity").value : current.rarity,
+    min: $("#catalogMin") ? $("#catalogMin").value.trim() : current.min,
+    max: $("#catalogMax") ? $("#catalogMax").value.trim() : current.max,
+    sort: $("#catalogSort") ? $("#catalogSort").value : current.sort
+  };
+}
+
 function itemCards() {
   if (catalog.loading) return '<p class="empty-cart">正在读取物品索引…</p>';
   if (!catalog.searched) return '<p class="empty-cart">还没有搜索。请输入关键词，例如「复活币」。</p>';
-  if (!catalog.items.length) return '<p class="empty-cart">没有匹配的物品，请调整关键词。</p>';
+  if (!catalog.items.length) return '<p class="empty-cart">没有匹配的物品，请调整关键词或筛选条件。</p>';
   return catalog.items.map(item => `<article class="item-card rarity-${esc(item.rarity)}">
     <div class="item-top">
       <span class="icon-frame"><img src="${esc(GmApi.iconUrl(item.id))}" loading="lazy" width="36" height="36" alt=""><span class="icon-placeholder" hidden title="图标不可用" role="img" aria-label="无图标"><svg class="ico" aria-hidden="true"><use href="#i-box"></use></svg></span></span>
@@ -713,17 +747,40 @@ function itemCards() {
 
 function renderCatalog() {
   const previous = catalog.next < 0;
+  const f = catalog.filters || { kind: "", rarity: "", min: "", max: "", sort: "" };
+  const filterDisabled = catalog.loading ? " disabled" : "";
   $("#content").innerHTML = `
     <div class="catalog-banner">
-      <div><p class="eyebrow">RESOURCE LIBRARY</p><h2>物品资源库</h2><p>按名称或物品 ID 检索全库；把多个物品加入右侧清单可一次发放，或用精调按钮带入高级发放表单。</p></div>
+      <div><p class="eyebrow">RESOURCE LIBRARY</p><h2>物品资源库</h2><p>按名称或物品 ID 检索全库；可按类型、稀有度、等级筛选并排序，选多个物品加入右侧发放清单一次发放。</p></div>
       <span class="library-count">${number(catalog.total)}<small>命中物品</small></span>
     </div>
-    ${panel("物品检索", `<form id="catalogForm" class="search"><input id="query" maxlength="40" value="${esc(catalog.q)}" placeholder="输入物品 ID 或名称，例如：复活币"><button class="primary">搜索</button><button type="button" class="quiet" id="resetSearch">清空</button></form>
+    ${panel("物品检索", `<form id="catalogForm" class="catalog-form" role="search">
+      <div class="search">
+        <input id="query" maxlength="40" value="${esc(catalog.q)}" placeholder="输入物品 ID 或名称，例如：复活币" aria-label="搜索物品名称或 ID">
+        <button class="primary" type="submit">搜索</button>
+        <button type="button" class="quiet" id="resetSearch">重置</button>
+      </div>
+      <div class="catalog-filters" aria-label="物品筛选">
+        <label>类型<select id="catalogKind">${catalogSelectOptions([["", "全部"], ["e", "装备"], ["s", "道具"]], f.kind)}</select></label>
+        <label>稀有度<select id="catalogRarity">${catalogSelectOptions([["", "全部"], ...rarityNames.map((name, index) => [String(index), name])], f.rarity)}</select></label>
+        <label>最低等级<input id="catalogMin" type="number" inputmode="numeric" min="0" max="255" value="${esc(f.min)}" placeholder="0"></label>
+        <label>最高等级<input id="catalogMax" type="number" inputmode="numeric" min="0" max="255" value="${esc(f.max)}" placeholder="255"></label>
+        <label>排序<select id="catalogSort">${catalogSelectOptions([["", "默认"], ["id", "ID 升序"], ["-id", "ID 降序"], ["-level", "等级从高到低"], ["-rarity", "稀有度从高到低"], ["name", "名称"]], f.sort)}</select></label>
+      </div>
+    </form>
       <div class="search-progress"><span id="searchProgress">${esc(catalogProgress())}</span><button type="button" id="previous" class="quiet" ${catalog.offset <= 0 || catalog.loading ? "disabled" : ""}>上一页</button><button type="button" id="next" class="quiet" ${previous || catalog.loading ? "disabled" : ""}>下一页</button><button type="button" id="catalogCartButton" class="quiet cart-link">发放清单 <span data-cart-count-label>0</span></button></div>
       <div id="items" class="item-grid">${itemCards()}</div>`)}`;
   const form = $("#catalogForm");
-  if (form) form.onsubmit = event => { event.preventDefault(); run(() => searchItems(0)); };
-  if ($("#resetSearch")) $("#resetSearch").onclick = () => { catalog.q = ""; run(() => searchItems(0)); };
+  if (form) form.onsubmit = event => { event.preventDefault(); readCatalogFilters(); run(() => searchItems(0)); };
+  if ($("#resetSearch")) $("#resetSearch").onclick = () => {
+    catalog.q = "";
+    catalog.filters = { kind: "", rarity: "", min: "", max: "", sort: "" };
+    run(() => searchItems(0));
+  };
+  for (const id of ["catalogKind", "catalogRarity", "catalogSort", "catalogMin", "catalogMax"]) {
+    const control = document.getElementById(id);
+    if (control) control.addEventListener("change", () => { readCatalogFilters(); run(() => searchItems(0)); });
+  }
   if ($("#previous")) $("#previous").onclick = () => run(() => searchItems(Math.max(catalog.offset - catalog.size, 0)));
   if ($("#next")) $("#next").onclick = () => run(() => searchItems(catalog.offset + catalog.size));
   document.querySelectorAll("#items .icon-frame img").forEach(image => image.addEventListener("error", () => {
@@ -1019,7 +1076,7 @@ async function searchItems(offset) {
   catalog.loading = true;
   renderCatalog();
   try {
-    const data = await GmApi.items(query, offset, catalog.size);
+    const data = await GmApi.items(query, offset, catalog.size, catalog.filters);
     catalog.items = data.items;
     catalog.total = data.total;
     catalog.offset = offset;
@@ -1161,17 +1218,105 @@ async function loadMailbox(force = false) {
   render();
 }
 
+function auditCsvUrl() {
+  const query = new URLSearchParams();
+  for (const key of ["account", "action", "from", "to", "ok"]) if (auditView[key]) query.set(key, auditView[key]);
+  query.set("format", "csv");
+  query.set("limit", "5000");
+  return "/api/audit?" + query.toString();
+}
+
+function readAuditForm() {
+  const value = id => { const element = document.getElementById(id); return element ? element.value.trim() : ""; };
+  auditView.account = value("auditAccount");
+  auditView.action = value("auditAction");
+  auditView.ok = value("auditOk");
+  auditView.from = value("auditFrom");
+  auditView.to = value("auditTo");
+  auditView.pageSize = Math.min(Math.max(Number(value("auditPageSize")) || 50, 1), 200);
+}
+
+async function loadAudit() {
+  const previous = audit;
+  audit = { items: previous && previous.items ? previous.items : [], total: previous ? Number(previous.total) || 0 : 0, loading: true, error: "" };
+  renderAudit();
+  try {
+    const data = await GmApi.audit({
+      account: auditView.account, action: auditView.action, ok: auditView.ok,
+      from: auditView.from, to: auditView.to, page: auditView.page, pageSize: auditView.pageSize
+    });
+    const total = Number(data.total) || 0;
+    const pages = Math.max(1, Math.ceil(total / auditView.pageSize));
+    if (auditView.page > pages) {
+      auditView.page = pages;
+      audit = { items: [], total, loading: true, error: "" };
+      renderAudit();
+      const retry = await GmApi.audit({ account: auditView.account, action: auditView.action, ok: auditView.ok, from: auditView.from, to: auditView.to, page: auditView.page, pageSize: auditView.pageSize });
+      audit = { items: retry.items || [], total: Number(retry.total) || 0, loading: false, error: "" };
+    } else {
+      audit = { items: data.items || [], total, loading: false, error: "" };
+    }
+    auditView.total = Number(audit.total) || 0;
+  } catch (error) {
+    audit = { items: previous && previous.items ? previous.items : [], total: previous ? Number(previous.total) || 0 : 0, loading: false, error: error.message };
+    renderAudit();
+    throw error;
+  }
+  renderAudit();
+}
+
+async function exportAudit() {
+  const response = await fetch(auditCsvUrl(), { cache: "no-store", credentials: "same-origin" });
+  if (!response.ok) throw new Error("导出失败（HTTP " + response.status + "）");
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "gm-audit.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast("已导出当前筛选条件下的审计记录。");
+}
+
 function renderAudit() {
-  if (!audit) {
-    $("#content").innerHTML = panel("操作记录", '<p class="empty-cart">还没有读取操作记录。</p>');
-    return;
-  }
-  if (!audit.items.length) {
-    $("#content").innerHTML = panel("操作记录", '<p class="empty-cart">服务端还没有审计记录。任何写操作都会追加到这里。</p>');
-    return;
-  }
-  const rows = audit.items.map(row => `<tr><td>${esc(row.at)}</td><td>${esc(row.operator)}</td><td>${esc(row.characterId)}</td><td>${esc(row.action)}</td><td><code>${esc(row.command)}</code></td><td>${esc(row.result)}</td><td>${row.ok ? "成功" : "失败"}</td></tr>`).join("");
-  $("#content").innerHTML = panel("操作记录（最近 100 条）", `<div class="table-wrap"><table><thead><tr><th>时间</th><th>操作人</th><th>账号 / 角色</th><th>动作</th><th>命令</th><th>结果</th><th>状态</th></tr></thead><tbody>${rows}</tbody></table></div><p class="notice">来自 /api/audit 的行数组；字段已由适配层归一为 at / characterId / action / command / result。</p>`);
+  const content = $("#content");
+  if (!content) return;
+  const state = audit || { items: [], total: 0, loading: true, error: "" };
+  const items = Array.isArray(state.items) ? state.items : [];
+  const total = Number(state.total) || 0;
+  const pages = Math.max(1, Math.ceil(total / Math.max(1, auditView.pageSize)));
+  const pageNo = Math.min(Math.max(1, auditView.page), pages);
+  const options = (rows, value) => rows.map(([key, label]) => `<option value="${esc(key)}"${String(value) === String(key) ? " selected" : ""}>${esc(label)}</option>`).join("");
+  const fields = `<form id="auditFilterForm" class="filter-form">
+    <label>账号<input id="auditAccount" maxlength="40" value="${esc(auditView.account)}" placeholder="例如 10000" autocomplete="off"></label>
+    <label>动作<input id="auditAction" maxlength="60" value="${esc(auditView.action)}" placeholder="例如 grant" autocomplete="off"></label>
+    <label>结果<select id="auditOk">${options([["", "全部"], ["1", "成功"], ["0", "失败"]], auditView.ok)}</select></label>
+    <label>开始日期<input id="auditFrom" type="date" value="${esc(auditView.from)}"></label>
+    <label>结束日期<input id="auditTo" type="date" value="${esc(auditView.to)}"></label>
+    <label>每页<select id="auditPageSize">${options([["50", "50 条"], ["100", "100 条"], ["200", "200 条"]], String(auditView.pageSize))}</select></label>
+    <div class="filter-actions"><button type="submit" class="primary">查询</button><button type="button" class="quiet" id="auditReset">重置</button><button type="button" class="quiet" id="auditExport">导出 CSV</button></div>
+  </form>`;
+  const rows = items.map(row => `<tr><td>${esc(row.at)}</td><td>${esc(row.operator)}</td><td>${esc(row.characterId)}</td><td>${esc(row.action)}</td><td><code>${esc(row.command)}</code></td><td>${esc(row.result)}</td><td>${row.ok ? '<span class="pill success">成功</span>' : '<span class="pill danger">失败</span>'}</td></tr>`).join("");
+  let body;
+  if (state.loading && !items.length) body = '<p class="empty-cart">正在读取操作记录…</p>';
+  else if (state.error && !items.length) body = `<p class="empty-cart danger">${esc(state.error)}</p>`;
+  else if (!items.length) body = '<p class="empty-cart">没有符合条件的操作记录。可调整筛选条件，或点「重置」查看全部。</p>';
+  else body = `<div class="table-wrap"><table><thead><tr><th>时间</th><th>操作人</th><th>账号 / 角色</th><th>动作</th><th>命令</th><th>结果</th><th>状态</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  const notice = state.error && items.length ? `<p class="notice danger">${esc(state.error)}；显示的是上一次读取的结果。</p>` : "";
+  const status = state.loading ? "正在读取…" : `共 ${number(total)} 条 · 第 ${pageNo} / ${pages} 页`;
+  content.innerHTML = panel("操作记录", `${fields}${notice}${body}<div class="table-meta"><span id="auditStatus">${esc(status)}</span><div class="pager"><button type="button" class="quiet" id="auditPrev" ${pageNo <= 1 || state.loading ? "disabled" : ""}>上一页</button><button type="button" class="quiet" id="auditNext" ${pageNo >= pages || state.loading ? "disabled" : ""}>下一页</button></div></div>`);
+  const form = $("#auditFilterForm");
+  if (form) form.onsubmit = event => { event.preventDefault(); readAuditForm(); auditView.page = 1; run(() => loadAudit()); };
+  if ($("#auditPageSize")) $("#auditPageSize").addEventListener("change", () => { readAuditForm(); auditView.page = 1; run(() => loadAudit()); });
+  if ($("#auditReset")) $("#auditReset").onclick = () => {
+    auditView = { account: "", action: "", ok: "", from: "", to: "", page: 1, pageSize: 50, total: 0 };
+    run(() => loadAudit());
+  };
+  if ($("#auditExport")) $("#auditExport").onclick = () => run(exportAudit);
+  if ($("#auditPrev")) $("#auditPrev").onclick = () => { if (auditView.page > 1) { auditView.page -= 1; run(() => loadAudit()); } };
+  if ($("#auditNext")) $("#auditNext").onclick = () => { if (auditView.page < pages) { auditView.page += 1; run(() => loadAudit()); } };
 }
 
 /* ───────────────────────── 任务管理 ───────────────────────── */
@@ -1243,8 +1388,8 @@ function renderQuests() {
     ${panel("任务筛选与批量", `<div class="quest-chip-row"><span>类型</span>${categoryChips.map(row => chip(row, "category")).join("")}</div>
       <div class="quest-chip-row"><span>状态</span>${statusChips.map(row => chip(row, "status")).join("")}</div>
       <form id="questFilter" class="catalog-search-row">
-        <input id="questQuery" maxlength="40" value="${esc(view.q)}" placeholder="按任务名搜索">
-        <input id="questId" inputmode="numeric" maxlength="5" placeholder="任务 ID">
+        <input id="questQuery" maxlength="40" value="${esc(view.q)}" placeholder="按任务名搜索" aria-label="按任务名搜索">
+        <input id="questId" inputmode="numeric" maxlength="5" placeholder="任务 ID" aria-label="任务 ID">
         <button type="button" id="questById" class="quiet">补任务</button>
         <button type="button" id="questClear" class="quiet danger-button">清空任务记录</button>
         <button type="button" id="questAll" class="quiet">完成当前筛选</button>
@@ -1580,6 +1725,14 @@ function renderShell() {
   $("#pageTitle").textContent = title;
   $("#pageHeading").textContent = title;
   document.title = title + " · 阿拉德 GM 工作台";
+  // 无当前角色时，依赖角色的入口变淡但仍可进入——页内空态会给出「选择账号与角色」按钮。
+  const characterPages = ["overview", "inventory", "mailbox", "quests", "career", "tools", "social"];
+  document.querySelectorAll("#nav button[data-page]").forEach(button => {
+    const blocked = !detail && characterPages.includes(button.dataset.page);
+    button.classList.toggle("scope-blocked", blocked);
+    if (blocked) button.title = "需要先在页面顶部选择账号与角色";
+    else if (button.title === "需要先在页面顶部选择账号与角色") button.removeAttribute("title");
+  });
 }
 
 function render() {
@@ -1606,8 +1759,8 @@ async function switchPage(next) {
   renderShell();
   if (page === "catalog" && !catalog.searched) await searchItems(0);
   else if (page === "audit") {
-    audit = await GmApi.audit(100);
     render();
+    await loadAudit();
   } else if (page === "inventory") {
     render();
     await loadInventory();
@@ -1638,8 +1791,7 @@ async function refreshCurrent() {
     return;
   }
   if (page === "audit") {
-    audit = await GmApi.audit(100);
-    render();
+    await loadAudit();
     return;
   }
   if (page === "inventory") {
@@ -1744,6 +1896,11 @@ function bindShell() {
   document.addEventListener("click", event => {
     const finder = $("#accountFinder");
     if (finder && finder.open && !finder.contains(event.target)) finder.open = false;
+    if (event.target.closest("[data-empty-select-account]")) {
+      const select = $("#accounts");
+      if (select) { select.scrollIntoView({ block: "center", behavior: "smooth" }); select.focus(); }
+      return;
+    }
     if (event.target.closest("[data-refresh-local]")) run(refreshCurrent);
   });
   document.addEventListener("keydown", event => {

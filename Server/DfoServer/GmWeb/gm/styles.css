@@ -9,7 +9,7 @@ body{background:var(--surface);color:var(--on-surface);font-family:var(--font);f
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
 a{color:inherit;text-decoration:none}
-h1,h2,h3,h4,p{margin:0}
+h1,h2,h3,p{margin:0}
 svg.ico{width:18px;height:18px;flex:none}
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .muted{color:var(--on-surface-variant)}
@@ -506,13 +506,13 @@ button:disabled{opacity:.38;cursor:not-allowed;transform:none}
 /* 面板 → 卡片 */
 .panel{background:var(--surface-container-low);border-radius:var(--shape-l);padding:20px 22px 22px;min-width:0}
 .panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;min-height:32px}
-.panel-head h3{font-family:var(--font-display);font-size:17px;font-weight:650;line-height:1.35;display:flex;align-items:center;gap:11px;min-width:0}
-.panel-head h3::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 4px color-mix(in srgb,var(--primary) 18%,transparent)}
+.panel-head h2{font-family:var(--font-display);font-size:17px;font-weight:650;line-height:1.35;display:flex;align-items:center;gap:11px;min-width:0}
+.panel-head h2::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 4px color-mix(in srgb,var(--primary) 18%,transparent)}
 .panel-head small{font-weight:500;font-size:11.5px;color:var(--on-surface-variant)}
 .panel-refresh{flex:none;width:36px;height:36px;min-height:0;padding:0;border-radius:50%;background:transparent;color:var(--on-surface-variant);font-size:17px;font-weight:500}
 .panel-refresh:hover{background:color-mix(in srgb,var(--on-surface) 8%,transparent);color:var(--on-surface)}
 .panel-body{min-width:0}
-.panel-body>h4{font-family:var(--font-display);font-size:14.5px;font-weight:650;margin:16px 0 8px;line-height:1.4}
+.panel-body>h3{font-family:var(--font-display);font-size:14.5px;font-weight:650;margin:16px 0 8px;line-height:1.4}
 .panel-body>*:first-child{margin-top:0}
 .panel-body>*:last-child{margin-bottom:0}
 
@@ -662,15 +662,15 @@ td .quiet{min-height:32px;height:32px;padding:0 12px;font-size:11.5px}
 .gm-ops-events{display:grid;gap:12px}
 .gm-ops-event{min-width:0;padding:16px 18px;border-radius:var(--shape-l);background:var(--surface-container-lowest);border:1px solid var(--outline-variant)}
 .gm-ops-event-head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
-.gm-ops-event-head h4{margin:0;font-family:var(--font-display);font-size:15px;font-weight:650}
-.gm-ops-event-head h4 small{margin-left:4px;font:500 11.5px var(--mono);color:var(--on-surface-variant)}
+.gm-ops-event-head h3{margin:0;font-family:var(--font-display);font-size:15px;font-weight:650}
+.gm-ops-event-head h3 small{margin-left:4px;font:500 11.5px var(--mono);color:var(--on-surface-variant)}
 .gm-ops-event p{margin:8px 0;font-size:12.5px;line-height:1.65;color:var(--on-surface-variant);overflow-wrap:anywhere}
 .gm-ops-event .gm-ops-actions{margin-bottom:0}
 .gm-ops-subtle{color:var(--on-surface-variant);font-size:11.5px}
 .gm-ops-schedule{margin-top:10px}
 .gm-ops-config,.gm-ops-raid{padding:12px 0;border-top:1px solid var(--outline-variant)}
 .gm-ops-config:first-child,.gm-ops-raid:first-child{padding-top:0;border-top:0}
-.gm-ops-config h4,.gm-ops-raid h4{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 6px;font-size:13.5px;font-weight:650}
+.gm-ops-config h3,.gm-ops-raid h3{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 6px;font-size:13.5px;font-weight:650}
 .gm-off-list{padding-left:20px;margin:10px 0;color:var(--on-surface-variant);font-size:12.5px;line-height:1.85}
 
 /* 对话框（确认）/ 响应式（真实工作台） */
@@ -700,7 +700,7 @@ td .quiet{min-height:32px;height:32px;padding:0 12px;font-size:11.5px}
   .overview-metric{padding:13px}
   .overview-metric strong{font-size:22px}
   .panel{padding:16px 14px 18px;border-radius:24px}
-  .panel-head h3{font-size:16px}
+  .panel-head h2{font-size:16px}
   .item-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
   .feedback{flex-direction:column;align-items:flex-start}
   .sync-bar{flex-direction:column;align-items:flex-start}
@@ -811,12 +811,12 @@ td .quiet{min-height:32px;height:32px;padding:0 12px;font-size:11.5px}
 .switch-control:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
 .switch-control:disabled{opacity:.38;cursor:not-allowed}
 .switch-section-title{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--outline-variant)}
-.switch-section-title h4{margin:0!important;font-size:13.5px!important}
+.switch-section-title h3{margin:0!important;font-size:13.5px!important}
 
 /* 4 ── 活动卡片：清晰的状态区 + 分段模式按钮 + 整行定时表单 */
 .gm-ops-event{padding:14px 16px 15px;border-radius:20px}
 .gm-ops-event-head{align-items:flex-start;justify-content:flex-start;gap:6px 12px}
-.gm-ops-event-head h4{font-size:14.5px;line-height:1.35;min-width:0}
+.gm-ops-event-head h3{font-size:14.5px;line-height:1.35;min-width:0}
 .gm-ops-event-head>div:last-child{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:5px 7px;margin-left:auto;font-size:11px;color:var(--on-surface-variant)}
 .gm-ops-event p{font-size:12px;line-height:1.6;margin:6px 0}
 .gm-ops-event .gm-ops-subtle{font-size:11px}
@@ -843,7 +843,7 @@ td .quiet{min-height:32px;height:32px;padding:0 12px;font-size:11.5px}
 .gm-ops-config .gm-ops-json{min-height:132px}
 .panel{padding:18px 20px 20px}
 .panel-head{margin-bottom:12px}
-.panel-head h3{font-size:16.5px}
+.panel-head h2{font-size:16.5px}
 
 /* 小屏适配：摘要条与开关行在窄屏堆叠 */
 @media (max-width:720px){
@@ -878,8 +878,8 @@ td .quiet{min-height:32px;height:32px;padding:0 12px;font-size:11.5px}
 #opRaidEditor .table-wrap table td,#opRaidEditor .table-wrap table th{padding-top:8px;padding-bottom:8px}
 #opRaidEditor select,#opRaidEditor input{height:36px;min-height:36px}
 #opRaidEditor .table-wrap .quiet{min-height:30px;height:30px;font-size:11.5px}
-.gm-ops-raid>h4{justify-content:flex-start}
-.gm-ops-raid>h4 [data-op-raid-add]{margin-left:auto}
+.gm-ops-raid>h3{justify-content:flex-start}
+.gm-ops-raid>h3 [data-op-raid-add]{margin-left:auto}
 
 /* ═════════════════════════════════════════════════════════════════
    发放清单侧栏 · 多选物品批量发放
@@ -1023,9 +1023,9 @@ body{background:var(--surface)}
 /* 面板：白底细边，小圆角；去掉面板级刷新按钮后头部更安静 */
 .panel{background:var(--surface-container-low);border:1px solid var(--outline-variant);border-radius:16px;padding:16px 18px 18px;box-shadow:none}
 .panel-head{margin-bottom:10px;min-height:26px}
-.panel-head h3{font-size:15px;font-weight:650;gap:8px}
-.panel-head h3::before{width:8px;height:8px;box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 18%,transparent)}
-.panel-body>h4{font-size:13px;margin:12px 0 6px}
+.panel-head h2{font-size:15px;font-weight:650;gap:8px}
+.panel-head h2::before{width:8px;height:8px;box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 18%,transparent)}
+.panel-body>h3{font-size:13px;margin:12px 0 6px}
 .gm-ops-event{background:var(--surface-container-lowest)}
 .panel-fold>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;font-size:13px;font-weight:600}
 .panel-fold>summary::-webkit-details-marker{display:none}
@@ -1076,3 +1076,147 @@ body{background:var(--surface)}
   .character-summary{padding:14px}
   #content>.character-summary{padding:14px}
 }
+
+/* ═════════════════════════════════════════════════════════════════
+   V6 · 评审落地的第一轮：侧栏字号、统一控件、可见进度、列表样板页
+   ═════════════════════════════════════════════════════════════════ */
+
+/* 1 ── 左侧功能栏：字号恢复到 14px，按钮 40px；去掉底部装饰状态，给导航留空间 */
+.rail-foot{display:none}
+.rail .brand{padding-bottom:8px}
+.rail .brand strong{font-size:16px}
+.rail .brand small{font-size:12px}
+.nav-label{padding:10px 12px 4px;font-size:11px;letter-spacing:.05em}
+.nav button{height:40px;min-height:40px;padding:0 12px;gap:11px;font-size:14px;font-weight:600;border-radius:11px}
+.nav button .ico{width:19px;height:19px}
+.nav button.scope-blocked{opacity:.55}
+.nav button.scope-blocked:hover{opacity:.85}
+.nav button.scope-blocked.active{opacity:.9}
+
+/* 2 ── 补回可读字号：中文辅助信息以 12px 为下限 */
+.topbar-sync{font-size:12px}
+.topbar .status-pill{font-size:12px}
+.workspace-field{font-size:12px}
+.workspace-info #recipientDetails{font-size:12.5px}
+.workspace-info .work-status{font-size:12px}
+.workspace-actions #autoSync{height:32px;min-height:32px;font-size:12px}
+.catalog-banner p:not(.eyebrow){font-size:12px}
+.catalog-banner .library-count small,.career-banner-side .library-count small{font-size:12px}
+.quest-state{font-size:12px}
+.panel-fold>summary .fold-hint{font-size:12px}
+#content>.character-summary .presence{font-size:12px}
+.overview-metric small{font-size:12px}
+.switch-copy small{font-size:12px}
+.gm-ops-event-head>div:last-child{font-size:12px}
+.gm-ops-event .gm-ops-subtle{font-size:12px}
+.gm-ops-schedule label{font-size:12px}
+.cart-item-sub{font-size:12px}
+.cart-note{font-size:12px}
+.cart-summary{font-size:12px}
+.cart-summary .text-button{font-size:12px}
+.cart-fixed{font-size:12px}
+.cart-qty input{font-size:12px!important}
+.table-wrap th,td small{font-size:12px}
+.item-card .rarity-label,.item-card .muted{font-size:12px}
+
+/* 3 ── 控件统一：表单控件 40px、描边可见、10px 圆角（替换旧的 bottom-border 填充输入） */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),select,textarea{
+  height:40px;padding:0 12px;border:1px solid var(--outline);border-radius:10px;background:var(--surface-container-high);font-size:13px;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):hover,select:hover,textarea:hover{background:var(--surface-container-high);border-color:var(--on-surface-variant)}
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,select:focus,textarea:focus{border:1px solid var(--primary);border-bottom-width:1px;box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 22%,transparent)}
+input[readonly]:not([type="checkbox"]):not([type="radio"]):not([type="file"]){background:var(--surface-container);color:var(--on-surface-variant)}
+textarea{height:auto;min-height:84px;padding:10px 12px;font-size:12.5px;border-radius:10px}
+select{padding-right:34px;background-position:right 10px center}
+.workspace-field select,.account-finder form input,#catalogForm .catalog-filters select,#catalogForm .catalog-filters input{height:32px;min-height:32px}
+.workspace-field select{border-color:var(--outline);font-size:13px}
+.account-finder summary{height:32px;border:1px solid var(--outline);background:var(--surface-container-high);font-size:12px}
+.account-finder[open] summary{background:var(--secondary-container);color:var(--on-secondary-container);border-color:transparent}
+
+/* 4 ── 可见进度：顶栏正在同步文字 + 3px 顶部进度条 + 提交按钮 pending；避免无反馈的静默等待 */
+body[aria-busy="true"]::before{content:"";position:fixed;left:0;top:0;width:100%;height:3px;z-index:300;background:linear-gradient(90deg,transparent 0,var(--primary) 42%,var(--primary) 58%,transparent 100%);background-size:38% 100%;background-repeat:no-repeat;animation:busySlide 1s linear infinite;pointer-events:none}
+@keyframes busySlide{from{background-position:-42% 0}to{background-position:142% 0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+body[aria-busy="true"] .topbar #syncText::before{content:"";display:inline-block;width:10px;height:10px;margin-right:6px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-1px;animation:spin .8s linear infinite}
+body.is-pending #content button.primary:not(.is-pending),body.is-pending #grantCart button.primary:not(.is-pending),body.is-busy #content button.primary{pointer-events:none;opacity:.55}
+button.is-pending,button[aria-busy="true"]{pointer-events:none;opacity:.62;cursor:progress}
+
+/* 5 ── 资源库筛选条 */
+.catalog-form{display:flex;flex-direction:column;gap:8px;margin:0}
+.catalog-filters{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.catalog-filters label{display:flex;flex-direction:row;align-items:center;gap:6px;margin:0;font-size:12px;font-weight:550;letter-spacing:0;color:var(--on-surface-variant);white-space:nowrap;min-width:0}
+#catalogForm .catalog-filters select,#catalogForm .catalog-filters input{width:auto;height:32px;min-height:32px;padding:0 28px 0 10px;border:1px solid var(--outline);border-radius:9px;background-color:var(--surface);font-size:12.5px;font-weight:550;background-position:right 8px center}
+#catalogForm .catalog-filters input[type="number"]{width:76px;padding:0 8px}
+#catalogForm .search>input{height:40px}
+
+/* 6 ── 操作记录：筛选 + 分页 + CSV 导出 */
+.filter-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 10px;margin:0 0 12px;padding:0 0 12px;border-bottom:1px solid var(--outline-variant)}
+.filter-form label{flex:0 1 132px;min-width:112px;display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:550;letter-spacing:0;color:var(--on-surface-variant)}
+.filter-form label:first-child,.filter-form label:nth-child(2){flex:1 1 160px}
+#content .filter-form input,#content .filter-form select{width:100%;height:34px;min-height:34px;padding:0 10px;border:1px solid var(--outline);border-radius:9px;background:var(--surface);font-size:12.5px}
+#content .filter-form select{padding-right:28px;background-position:right 8px center}
+.filter-form .filter-actions{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.filter-form .filter-actions button{height:34px;min-height:34px;padding:0 12px;font-size:12px}
+.table-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;color:var(--on-surface-variant);font-size:12px}
+.table-meta .pager{display:flex;gap:6px}
+.table-meta .pager button{height:32px;min-height:32px;padding:0 12px;font-size:12px}
+
+/* 7 ── 小屏触控目标：主要控件达到 44px 左右 */
+@media (max-width:720px){
+  .topbar{height:56px;padding:0 10px}
+  .topbar .icon-btn{width:44px;height:44px}
+  .workspace-actions #autoSync{height:40px;min-height:40px;padding:0 14px}
+  .workspace-field select,.account-finder summary{height:38px;min-height:38px}
+  .item-actions .quiet{min-height:42px;height:42px;font-size:12.5px}
+  .item-actions .item-tune{width:42px}
+  .search-progress button{min-height:40px;height:40px}
+  .cart-qty button{width:44px;height:44px;min-height:44px}
+  .cart-qty input{width:48px!important;height:44px!important;min-height:44px!important;line-height:44px!important;font-size:13px!important}
+  .cart-remove{width:44px;height:44px;min-height:44px}
+  .grant-cart-foot .seg button{height:40px;min-height:40px}
+  .filter-form label{flex:1 1 calc(50% - 6px);min-width:0}
+  .filter-form .filter-actions{margin-left:0;width:100%}
+  .filter-form .filter-actions button{flex:1;min-height:40px;height:40px}
+  .catalog-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .catalog-filters label{justify-content:space-between;width:100%}
+  #catalogForm .catalog-filters select,#catalogForm .catalog-filters input{flex:1;min-width:0;width:100%;height:38px;min-height:38px}
+  #catalogForm .catalog-filters input[type="number"]{width:100%}
+}
+@media (prefers-reduced-motion:reduce){body[aria-busy="true"]::before,body[aria-busy="true"] .topbar #syncText::before{animation:none}}
+
+/* V6.1 小屏密度与触控修正：物品卡两列、工具条两行、抽屉移除按钮 44px */
+.grant-cart .cart-item .cart-remove{width:34px;height:34px;min-height:34px}
+@media (max-width:720px){
+  .item-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .item-card{padding:10px;gap:4px}
+  .item-card h3{font-size:12.5px}
+  .item-actions{gap:4px}
+  .item-actions .quiet{min-height:44px;height:44px;font-size:12px}
+  .item-actions .item-tune{width:44px}
+  .search>button{min-height:40px;height:40px}
+  .grant-cart .cart-item .cart-remove{width:44px;height:44px;min-height:44px}
+  .workspace-bar{padding:8px 10px;gap:8px}
+  .workspace-pickers{display:flex;width:100%;flex-wrap:nowrap;gap:6px}
+  .workspace-field{flex:1 1 0;min-width:0;gap:0}
+  .workspace-field>span{display:none}
+  .workspace-field select{width:100%;min-width:0!important;max-width:none;height:40px;min-height:40px}
+  .account-finder{flex:none}
+  .account-finder summary{height:40px;min-height:40px}
+  .workspace-info{flex:1 1 160px;order:2;min-width:0}
+  .workspace-info .work-status{display:none}
+  .workspace-actions{order:3;margin-left:0}
+  .workspace-actions #autoSync{height:40px;min-height:40px;padding:0 12px}
+  #catalogForm .catalog-filters select,#catalogForm .catalog-filters input{height:40px;min-height:40px}
+  #content .filter-form input,#content .filter-form select{height:40px;min-height:40px}
+  .table-meta .pager button{height:40px;min-height:40px}
+}
+
+/* V6.2 可读字号收尾：导航分组与交互/辅助文字提到 12px（版本号、数量角标仍可更小） */
+.nav-label{padding:9px 12px 3px;font-size:12px;letter-spacing:.04em}
+.gm-ops-subtle{font-size:12px}
+.search>button{font-size:12.5px}
+.item-card .item-id{font-size:12px}
+.item-actions .quiet,.item-actions .item-tune{font-size:12px}
+.pill{font-size:12px}
+#content small{font-size:12px}
+.account-finder form button,.search-progress button{font-size:12px}
