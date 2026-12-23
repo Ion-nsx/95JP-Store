@@ -14,83 +14,125 @@
 <script src="/gm/gm-ops-social.js" defer></script>
 </head>
 <body>
-<div class="workspace">
-<aside class="sidebar">
-<a class="brand" href="/gm/"><span class="brand-mark">A</span><span>ARAD / ADMIN<small>阿拉德管理工作台</small></span></a>
-<div class="sidebar-label">角色管理</div>
-<nav id="nav">
-<button data-page="overview" class="active"><span class="nav-icon" aria-hidden="true">◈</span>角色概览</button>
-<button data-page="catalog"><span class="nav-icon" aria-hidden="true">▦</span>物品资源库</button>
-<button data-page="wardrobe" disabled title="本批未接通：试衣间"><span class="nav-icon" aria-hidden="true">♧</span>试衣间</button>
-<button data-page="inventory"><span class="nav-icon" aria-hidden="true">▣</span>背包与装备</button>
-<button data-page="mailbox"><span class="nav-icon" aria-hidden="true">✉</span>角色邮箱</button>
-<button data-page="quests"><span class="nav-icon" aria-hidden="true">☷</span>任务管理</button>
-<button data-page="career"><span class="nav-icon" aria-hidden="true">⚔</span>职业与技能</button>
-<div class="sidebar-label">运营管理</div>
-<button data-page="accounts"><span class="nav-icon" aria-hidden="true">⚿</span>账号管理</button>
-<button data-page="online"><span class="nav-icon" aria-hidden="true">◉</span>在线玩家</button>
-<button data-page="events"><span class="nav-icon" aria-hidden="true">✦</span>活动与配置</button>
-<button data-page="tools"><span class="nav-icon" aria-hidden="true">⚒</span>角色工具</button>
-<button data-page="social"><span class="nav-icon" aria-hidden="true">♣</span>社交与进度</button>
-<button data-page="debug"><span class="nav-icon" aria-hidden="true">⚙</span>调试与支援兵</button>
-<div class="sidebar-label">全局管理</div>
-<button data-page="audit"><span class="nav-icon" aria-hidden="true">◷</span>操作记录</button>
-</nav>
-<div class="sidebar-bottom">
-<div class="index-state">S5A9 服务端 · 本地写操作<br>发物品 / 等级 / 金币 / 公告 / 踢人 / 任务 / 转职</div>
-<div class="profile"><div class="avatar">GM</div><div><strong>本地管理员</strong><small>服务端统一校验</small></div></div>
-</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6.2v5.4c0 4.4 3.1 7.6 7.5 9.4 4.4-1.8 7.5-5 7.5-9.4V6.2L12 3Z"/><path d="m8.6 12.2 2.4 2.4 4.6-4.9"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.7 12 3l9 7.7"/><path d="M5.5 9.4V20h13V9.4"/><path d="M10 20v-5.6h4V20"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></symbol>
+<symbol id="i-bag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8V6.5a4 4 0 0 1 8 0V8"/><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M8.5 13h7"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="M16 4.9a3.4 3.4 0 0 1 0 6.3"/><path d="M17.6 14.4A6.2 6.2 0 0 1 21.2 20"/></symbol>
+<symbol id="i-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3.6l2.6-6.8 5 13.6 2.6-6.8H21"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2.5 4.5 13.8h6.3L9.6 21.5 18.5 10h-6.4L13 2.5Z"/></symbol>
+<symbol id="i-tools" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h8M17 6h3M4 12h2M11 12h9M4 18h7M16 18h4"/><circle cx="14.5" cy="6" r="2.1"/><circle cx="8.5" cy="12" r="2.1"/><circle cx="13.5" cy="18" r="2.1"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5S4.5 16 4.5 9.8A4 4 0 0 1 12 7.6a4 4 0 0 1 7.5 2.2c0 6.2-7.5 10.7-7.5 10.7Z"/></symbol>
+<symbol id="i-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.4"/><path d="m7 9.5 3 2.8-3 2.8"/><path d="M12.5 15h4"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.7-6.2L3.5 8.4"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5v5l3 1.8"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-3.6-3.6"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.4-4.2L3.5 9"/><path d="M3.5 4v5h5"/><path d="M4 13a8 8 0 0 0 14.4 4.2L20.5 15"/><path d="M20.5 20v-5h-5"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.6h6V7M6.5 7l.8 12.4h9.4L17.5 7"/><path d="M10 11v5M14 11v5"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></symbol>
+<symbol id="i-quest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2.4"/><path d="M9 4V2.8h6V4"/><path d="M9 10h6M9 14h6M9 18h3"/></symbol>
+<symbol id="i-sword" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3.5 6.5V3h3.5L18 14"/><path d="m12.5 19.5 7-7 2 2-7 7-2-2Z"/><path d="m15.5 16.5 4 4"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.2"/><path d="m11 12 9-9M17 6l2.5 2.5M14.5 8.5 18 12"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 13.8 9 19 10.8 13.8 12.6 12 18l-1.8-5.4L5 10.8 10.2 9 12 3.5Z"/><path d="m18.5 16 .8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.2"/></symbol>
+<symbol id="i-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 2.8 19.5h18.4L12 3.5Z"/><path d="M12 9.5v4.5M12 16.8v.2"/></symbol>
+</defs></svg>
+<div class="app">
+<aside class="rail" id="rail" aria-label="主导航">
+  <a class="brand" href="/gm/" aria-label="GM 工作台首页"><span class="brand-mark"><svg class="ico"><use href="#i-mark"/></svg></span><span><strong>GM 工作台</strong><small>阿拉德 · S5A9</small></span></a>
+  <nav class="nav" id="nav" aria-label="工作台页面">
+    <div class="nav-label">角色管理</div>
+    <button type="button" data-page="overview" class="active" aria-current="page"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>角色概览</button>
+    <button type="button" data-page="catalog"><svg class="ico" aria-hidden="true"><use href="#i-box"/></svg>物品资源库</button>
+    <button type="button" data-page="wardrobe" disabled title="本批未接通：试衣间"><svg class="ico" aria-hidden="true"><use href="#i-spark"/></svg>试衣间</button>
+    <button type="button" data-page="inventory"><svg class="ico" aria-hidden="true"><use href="#i-bag"/></svg>背包与装备</button>
+    <button type="button" data-page="mailbox"><svg class="ico" aria-hidden="true"><use href="#i-mail"/></svg>角色邮箱</button>
+    <button type="button" data-page="quests"><svg class="ico" aria-hidden="true"><use href="#i-quest"/></svg>任务管理</button>
+    <button type="button" data-page="career"><svg class="ico" aria-hidden="true"><use href="#i-sword"/></svg>职业与技能</button>
+  <div class="nav-label">运营管理</div>
+  <button type="button" data-page="accounts"><svg class="ico" aria-hidden="true"><use href="#i-key"/></svg>账号管理</button>
+  <button type="button" data-page="online"><svg class="ico" aria-hidden="true"><use href="#i-pulse"/></svg>在线玩家</button>
+  <button type="button" data-page="events"><svg class="ico" aria-hidden="true"><use href="#i-flag"/></svg>活动与配置</button>
+  <button type="button" data-page="tools"><svg class="ico" aria-hidden="true"><use href="#i-tools"/></svg>角色工具</button>
+  <button type="button" data-page="social"><svg class="ico" aria-hidden="true"><use href="#i-heart"/></svg>社交与进度</button>
+  <button type="button" data-page="debug"><svg class="ico" aria-hidden="true"><use href="#i-terminal"/></svg>调试与支援兵</button>
+  <div class="nav-label">全局管理</div>
+  <button type="button" data-page="audit"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg>操作记录</button>
+  </nav>
+  <div class="rail-foot">
+    <div class="rail-status" id="railState"><span class="dot success pulse" aria-hidden="true"></span><span>服务端统一校验</span><b>S5A9</b></div>
+    <div class="profile"><span class="avatar" aria-hidden="true">GM</span><span><strong>本地管理员</strong><small>本地写操作 · 全程审计</small></span></div>
+  </div>
 </aside>
-<div class="main-shell">
-<header class="topbar">
-<div><span class="breadcrumb">GM 工作台 / </span><strong id="pageTitle">角色概览</strong></div>
-<div class="top-actions">
-<span id="connectionStatus" class="local-badge"><i></i> 正在连接</span>
-<button id="refresh" class="quiet">刷新当前数据</button>
-<button id="theme" class="theme-button" title="切换明暗主题">◐</button>
+<div class="rail-backdrop" id="railBackdrop"></div>
+<div class="main">
+  <header class="topbar">
+    <div class="crumbs">
+      <button type="button" class="icon-btn" id="menuBtn" aria-label="打开导航" aria-controls="rail" aria-expanded="false"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
+      <span>GM 工作台</span><span class="sep" aria-hidden="true">/</span><b id="pageTitle">角色概览</b>
+    </div>
+    <div class="top-actions">
+      <span id="connectionStatus" class="local-badge status-pill"><i></i> 正在连接</span>
+      <button type="button" id="refresh" class="icon-btn" title="刷新当前数据" aria-label="刷新当前数据"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+      <button type="button" id="theme" class="icon-btn theme-button" title="切换明暗主题" aria-label="切换明暗主题"><svg class="ico theme-moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="ico theme-sun" aria-hidden="true"><use href="#i-sun"/></svg></button>
+    </div>
+  </header>
+  <main class="content" id="mainContent">
+    <section class="page-head">
+      <div>
+        <p class="eyebrow">OPERATIONS / S5A9</p>
+        <h1 id="pageHeading" class="headline-l">角色概览</h1>
+        <p id="status" class="muted">正在连接服务端…</p>
+      </div>
+      <div class="page-meta"><span class="chip tertiary">S5A9</span><span class="chip">本地写操作 · 全程审计</span></div>
+    </section>
+    <section class="context-panel" aria-label="当前账号与角色">
+      <div class="context-row">
+        <div class="account-picker">
+          <label for="accountQuery">查找登录账号</label>
+          <form id="accountSearchForm" class="search">
+            <input id="accountQuery" placeholder="输入登录账号（仅按账号名过滤）" autocomplete="off">
+            <button id="accountSearch" type="submit" class="quiet">查找</button>
+          </form>
+          <select id="accounts" aria-label="选择登录账号"></select>
+        </div>
+        <div class="selected-account"><small>当前管理角色</small><select id="characters" aria-label="选择角色"></select></div>
+      </div>
+      <p id="recipientDetails" class="recipient-details">请选择账号与角色。</p>
+    </section>
+    <section id="feedback" class="feedback" role="status" hidden>
+      <span id="feedbackText"></span>
+      <button id="dismissFeedback" class="quiet" aria-label="关闭提示">关闭</button>
+    </section>
+    <div class="sync-bar">
+      <span id="syncText" role="status">正在连接…</span>
+      <div>
+        <button type="button" id="autoSync" class="text-button" aria-pressed="true">心跳：开</button>
+        <button type="button" id="syncNow" class="quiet">更新当前页</button>
+        <kbd>Alt R</kbd>
+      </div>
+    </div>
+    <div id="content" aria-live="polite"></div>
+    <footer class="page-footer"><span>ARAD / S5A9 GM</span><span>本地写操作 · 所有操作二次确认并写审计</span></footer>
+  </main>
 </div>
-</header>
-<main>
-<section class="page-heading">
-<div>
-<p class="eyebrow">OPERATIONS / S5A9</p>
-<h1 id="pageHeading">角色概览</h1>
-<p id="status" class="muted">正在连接服务端…</p>
 </div>
-<span class="edition">VERSION <b>S5A9</b></span>
-</section>
-<section class="context-panel">
-<div class="context-row">
-<div class="account-picker">
-<label for="accountQuery">查找登录账号</label>
-<form id="accountSearchForm" class="search">
-<input id="accountQuery" placeholder="输入登录账号（首版只按账号名过滤）">
-<button id="accountSearch" type="submit" class="quiet">查找</button>
-</form>
-<select id="accounts" aria-label="选择登录账号"></select>
+<button id="floatingRefresh" class="fab" type="button" title="更新当前页 · Alt+R" aria-label="更新当前页"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg><span>更新</span></button>
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+<div class="scrim" id="confirmScrim" hidden>
+  <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmBody">
+    <div class="dialog-head"><span class="dialog-ico" aria-hidden="true"><svg class="ico"><use href="#i-info"/></svg></span><h3 id="confirmTitle">确认操作</h3></div>
+    <div class="body" id="confirmBody"></div>
+    <div class="dialog-foot"><button type="button" class="text-button" id="confirmCancel">取消</button><button type="button" class="primary" id="confirmOk">确认执行</button></div>
+  </div>
 </div>
-<div class="selected-account"><small>当前管理角色</small><select id="characters" aria-label="选择角色"></select></div>
-</div>
-<p id="recipientDetails" class="recipient-details">请选择账号与角色。</p>
-</section>
-<section id="feedback" class="feedback" role="status" hidden>
-<span id="feedbackText"></span>
-<button id="dismissFeedback" class="quiet" aria-label="关闭提示">关闭</button>
-</section>
-<div class="sync-bar">
-<span id="syncText" role="status">正在连接…</span>
-<div>
-<button id="autoSync" class="text-button" aria-pressed="true">心跳：开</button>
-<button id="syncNow" class="quiet">↻ 更新当前页</button>
-<kbd>Alt R</kbd>
-</div>
-</div>
-<div id="content" aria-live="polite"></div>
-<footer class="page-footer"><span>ARAD / S5A9 GM</span><span>本地写操作 · 所有操作二次确认并写审计</span></footer>
-</main>
-</div>
-</div>
-<button id="floatingRefresh" class="floating-refresh" title="更新当前页 · Alt+R" aria-label="更新当前页">↻<span>更新</span></button>
-<div id="toasts" class="toasts" role="status"></div>
 </body>
 </html>

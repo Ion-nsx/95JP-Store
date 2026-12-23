@@ -261,6 +261,14 @@ internal static partial class GmWebServerTests
             "GM 页面内置背包/邮箱入口与全服公告、发放物品表单，并接通账号/在线/活动配置/角色工具页面");
         TestCheck.That(gmApp.Contains("X-GM-Request") || gmApp.Contains("GmApi.grantItem"),
             "GM 页面脚本接通写操作适配层");
+        string gmCss = await (await http.GetAsync("/gm/styles.css")).Content.ReadAsStringAsync();
+        string gmTheme = await (await http.GetAsync("/gm/theme.css")).Content.ReadAsStringAsync();
+        TestCheck.That(gmPage.Contains("data-theme=\"light\"") && gmPage.Contains("class=\"rail\"") &&
+            gmPage.Contains("id=\"confirmScrim\"") && gmPage.Contains("<symbol id=\"i-mark\"") &&
+            gmCss.Contains("@import url(\"/gm/theme.css\")") && gmCss.Contains(".item-card") && gmCss.Contains(".gm-ops-event") &&
+            gmTheme.Contains("data-theme=\"light\"") && gmTheme.Contains("data-theme=\"dark\"") && gmTheme.Contains("--primary-container") &&
+            gmApp.Contains("await confirmAction(") && gmApp.Contains("confirmScrim") && gmOps.Contains("await confirmAction(") && gmSocial.Contains("await confirmAction("),
+            "GM 工作台已切换为 MD3E：令牌集中、组件覆盖既有页面标记、写操作确认改为页内对话框");
         foreach (string path in new[] { "/gm/missing.js", "/gm/../appsettings.json", "/gm/styles.css/extra" })
             TestCheck.That((await http.GetAsync(path)).StatusCode == HttpStatusCode.NotFound, "GM 静态只允许内嵌白名单文件：" + path);
         string[] embeddedPages = ["DfoServer.GmWeb.recharge.html", "DfoServer.GmWeb.client.includeImg.htm",

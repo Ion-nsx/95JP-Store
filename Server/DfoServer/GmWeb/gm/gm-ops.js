@@ -189,7 +189,7 @@
         const password = document.querySelector("#opAccountRegisterPassword").value;
         if (!account) { feedback("请输入登录账号。", true); return; }
         if (!password) { feedback("请输入初始密码。", true); return; }
-        if (!confirmAction([`注册新账号：${account}`, "只创建新账号，不覆盖已有账号的密码、状态或存档。"])) return;
+        if (!await confirmAction([`注册新账号：${account}`, "只创建新账号，不覆盖已有账号的密码、状态或存档。"])) return;
         const result = await GmApi.post("/api/accounts/register", { account, password, revision: 0 });
         reportSuccess(result && result.message ? result.message : "账号已注册", result);
         state.accounts.selected = result && result.account ? result.account : account;
@@ -206,7 +206,7 @@
         const value = document.querySelector("#opAccountPassword").value;
         if (!row) return;
         if (!value) { feedback("请输入新登录密码。", true); return; }
-        if (!confirmAction([`修改账号 ${row.account} 的登录密码。`, "旧密码立即失效；请确认你仍能登录后再继续。"])) return;
+        if (!await confirmAction([`修改账号 ${row.account} 的登录密码。`, "旧密码立即失效；请确认你仍能登录后再继续。"])) return;
         const result = await GmApi.post("/api/accounts/password", { account: row.account, password: value, revision: row.revision });
         reportSuccess(result && result.message ? result.message : "密码已更新", result);
         await loadAccountsView();
@@ -218,7 +218,7 @@
       const row = selectedAccountRow();
       if (!row) return;
       const disable = status.dataset.opAccountStatus === "disable";
-      if (!confirmAction([`${disable ? "禁用" : "启用"}账号 ${row.account}？`, disable ? "禁用后无法登录，角色存档保留；在线账号须先离线。" : "启用后账号可以重新登录。"])) return;
+      if (!await confirmAction([`${disable ? "禁用" : "启用"}账号 ${row.account}？`, disable ? "禁用后无法登录，角色存档保留；在线账号须先离线。" : "启用后账号可以重新登录。"])) return;
       const result = await GmApi.post("/api/accounts/status", { account: row.account, disabled: disable, revision: row.revision });
       reportSuccess(result && result.message ? result.message : "账号状态已更新", result);
       await loadAccountsView();
@@ -231,7 +231,7 @@
       const ids = [...document.querySelectorAll('input[name="opSupportCharacter"]:checked')].map(input => Number(input.value));
       if (ids.length > 3) { feedback("最多选择 3 个支援角色。", true); return; }
       if (new Set(ids).size !== ids.length) { feedback("支援角色不能重复。", true); return; }
-      if (!confirmAction([`保存账号 ${support.account} 的支援角色：${ids.length ? ids.map(id => "#" + id).join("、") : "无（清空）"}。`, "下次进入地下城时生效，不带入当前出战角色。"])) return;
+      if (!await confirmAction([`保存账号 ${support.account} 的支援角色：${ids.length ? ids.map(id => "#" + id).join("、") : "无（清空）"}。`, "下次进入地下城时生效，不带入当前出战角色。"])) return;
       const result = await GmApi.post("/api/account-support", { account: support.account, revision: support.revision, characterIds: ids });
       reportSuccess("账号支援角色已保存", result);
       await loadAccountsView();
@@ -280,7 +280,7 @@
     document.querySelectorAll("[data-op-online-kick]").forEach(button => button.addEventListener("click", () => run(async () => {
       const row = state.online.rows[Number(button.dataset.opOnlineKick)];
       if (!row) return;
-      if (!confirmAction([`让账号 ${row.account} / 角色 ${row.name} 回到选角。`, "若角色正在游戏中，会立即中断当前地下城或战斗。"])) return;
+      if (!await confirmAction([`让账号 ${row.account} / 角色 ${row.name} 回到选角。`, "若角色正在游戏中，会立即中断当前地下城或战斗。"])) return;
       const result = await GmApi.post("/api/kick", { account: row.account, name: row.name });
       reportSuccess(`已请求让 ${row.name} 回到选角`, result);
       state.online.rows = await loadOnlineView();
@@ -289,7 +289,7 @@
     document.querySelectorAll("[data-op-online-disconnect]").forEach(button => button.addEventListener("click", () => run(async () => {
       const row = state.online.rows[Number(button.dataset.opOnlineDisconnect)];
       if (!row) return;
-      if (!confirmAction([`断开账号 ${row.account} 的在线连接。`, "该账号的所有在线角色都会下线，未保存的游戏内状态可能丢失。"])) return;
+      if (!await confirmAction([`断开账号 ${row.account} 的在线连接。`, "该账号的所有在线角色都会下线，未保存的游戏内状态可能丢失。"])) return;
       const result = await GmApi.post("/api/disconnect", { account: row.account });
       reportSuccess(`已断开账号 ${row.account} 的连接`, result);
       state.online.rows = await loadOnlineView();
@@ -359,7 +359,7 @@
       const refs = [...document.querySelectorAll('input[name="opInvRef"]:checked')].map(input => input.value);
       if (!refs.length) { feedback("请先勾选要删除的物品。", true); return; }
       if (refs.length > 20) { feedback("一次最多删除 20 件物品。", true); return; }
-      if (!confirmAction([`删除账号 ${value.account} / 角色 ${value.name} 的 ${refs.length} 件物品。`, "删除后不可恢复；锁定或实例已变化的物品会被服务端整批拒绝。"])) return;
+      if (!await confirmAction([`删除账号 ${value.account} / 角色 ${value.name} 的 ${refs.length} 件物品。`, "删除后不可恢复；锁定或实例已变化的物品会被服务端整批拒绝。"])) return;
       const result = await GmApi.post("/api/items/delete", { account: value.account, name: value.name, refs, returnFirst: returnFirst() });
       reportSuccess("物品删除请求已完成", result);
       await loadInventory(true);
@@ -368,7 +368,7 @@
     if (clearButton) clearButton.addEventListener("click", () => run(async () => {
       const container = Number(document.querySelector("#opInvContainer").value);
       const label = document.querySelector("#opInvContainer").selectedOptions[0].textContent;
-      if (!confirmAction([`清空账号 ${value.account} / 角色 ${value.name} 的容器：${label}。`, container === 12 ? "账号金库为账号共享，会影响同账号其他角色。" : "清理后不可恢复；锁定物品会保留。"])) return;
+      if (!await confirmAction([`清空账号 ${value.account} / 角色 ${value.name} 的容器：${label}。`, container === 12 ? "账号金库为账号共享，会影响同账号其他角色。" : "清理后不可恢复；锁定物品会保留。"])) return;
       const result = await GmApi.post("/api/items/clear", { account: value.account, name: value.name, container, returnFirst: returnFirst() });
       reportSuccess("容器清理请求已完成", result);
       await loadInventory(true);
@@ -441,7 +441,7 @@
         }
       }
       if (!changes.length) { feedback("没有修改项。", true); return; }
-      if (!confirmAction([`编辑账号 ${value.account} / 角色 ${value.name} 的物品「${item.name || "#" + item.id}」：`, ...changes])) return;
+      if (!await confirmAction([`编辑账号 ${value.account} / 角色 ${value.name} 的物品「${item.name || "#" + item.id}」：`, ...changes])) return;
       const result = await GmApi.post("/api/items/edit", body);
       reportSuccess("物品属性已保存", result);
       await loadInventory(true);
@@ -499,12 +499,12 @@
       if (!ids.length) { feedback("请先勾选要删除的邮件。", true); return; }
       if (ids.length > 20) { feedback("一次最多删除 20 封邮件。", true); return; }
       const forced = Boolean(force && force.checked);
-      if (!confirmAction([`删除账号 ${value.account} / 角色 ${value.name} 的 ${ids.length} 封邮件。`, forced ? "已勾选强制删除：其中的金币和附件会一并销毁，不可恢复。" : "只删除空邮件；带金币/附件的邮件会被服务端拒绝。"])) return;
+      if (!await confirmAction([`删除账号 ${value.account} / 角色 ${value.name} 的 ${ids.length} 封邮件。`, forced ? "已勾选强制删除：其中的金币和附件会一并销毁，不可恢复。" : "只删除空邮件；带金币/附件的邮件会被服务端拒绝。"])) return;
       await remove({ account: value.account, name: value.name, ids, force: forced, returnFirst: returnFirst() }, "邮件删除请求已完成");
     }));
     const allButton = document.querySelector("#opMailDeleteAll");
     if (allButton) allButton.addEventListener("click", () => run(async () => {
-      if (!confirmAction([`清理账号 ${value.account} / 角色 ${value.name} 的全部可删除邮件。`, "只清理无金币、无附件且未过期的邮件；不会强制删除其他邮件。"])) return;
+      if (!await confirmAction([`清理账号 ${value.account} / 角色 ${value.name} 的全部可删除邮件。`, "只清理无金币、无附件且未过期的邮件；不会强制删除其他邮件。"])) return;
       await remove({ account: value.account, name: value.name, all: true, force: false, returnFirst: returnFirst() }, "可删除邮件已清理");
     }));
     const goldForm = document.querySelector("#opMailGoldForm");
@@ -515,7 +515,7 @@
         const text = document.querySelector("#opMailGoldText").value.trim();
         if (!Number.isInteger(gold) || gold < 1 || gold > 2_000_000_000) { feedback("金币须为 1–2000000000 的整数。", true); return; }
         if (text.length > 60) { feedback("邮件正文最多 60 个字。", true); return; }
-        if (!confirmAction([`给账号 ${value.account} / 角色 ${value.name} 发送金币邮件：${fmt(gold)} 金币。`, text ? `正文：${text}` : "正文使用默认文字。"])) return;
+        if (!await confirmAction([`给账号 ${value.account} / 角色 ${value.name} 发送金币邮件：${fmt(gold)} 金币。`, text ? `正文：${text}` : "正文使用默认文字。"])) return;
         const result = await GmApi.post("/api/mail/gold", { account: value.account, name: value.name, gold, text: text || null });
         reportSuccess("金币邮件已发送", result);
         await loadMailbox(true);
@@ -674,7 +674,7 @@
         body.start = start; body.end = end;
         lines.push(`开始：${startInput.value.replace("T", " ")}`, `结束：${endInput.value.replace("T", " ")}`);
       }
-      if (!confirmAction(lines)) return;
+      if (!await confirmAction(lines)) return;
       const result = await GmApi.post("/api/events", body);
       reportSuccess("活动状态已更新", result);
       await loadEventsView();
@@ -682,7 +682,7 @@
     })));
     document.querySelectorAll("[data-op-event-default]").forEach(button => button.addEventListener("click", () => run(async () => {
       const id = Number(button.dataset.opEventDefault);
-      if (!confirmAction([`初始化活动 #${id} 的默认状态。`, "只支持 312 / 2520 的首次默认初始化；已有自定义状态时由服务端决定是否允许。"])) return;
+      if (!await confirmAction([`初始化活动 #${id} 的默认状态。`, "只支持 312 / 2520 的首次默认初始化；已有自定义状态时由服务端决定是否允许。"])) return;
       const current = await GmApi.status();
       const result = await GmApi.post("/api/events/default", { id, expectedPid: current.pid });
       reportSuccess("活动默认状态已初始化", result);
@@ -692,7 +692,7 @@
     document.querySelectorAll("[data-op-promotion]").forEach(button => button.addEventListener("click", () => run(async () => {
       const row = promotionList()[Number(button.dataset.opPromotion)];
       if (!row) return;
-      if (!confirmAction([`${row.enabled ? "停用" : "启用"}礼包活动：${row.name || row.key}。`, row.reason || row.controlReason || "服务端会重新校验真实商品、奖励与消费者。"])) return;
+      if (!await confirmAction([`${row.enabled ? "停用" : "启用"}礼包活动：${row.name || row.key}。`, row.reason || row.controlReason || "服务端会重新校验真实商品、奖励与消费者。"])) return;
       const result = await GmApi.post("/api/events/promotions", { scope: row.scope, expectedRevision: row.revision, enabled: !row.enabled });
       reportSuccess("礼包活动状态已更新", result);
       await loadEventsView();
@@ -707,7 +707,7 @@
       try { configuration = JSON.parse(textarea.value); }
       catch (error) { feedback("JSON 解析失败：" + error.message, true); return; }
       if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) { feedback("运行配置必须是 JSON 对象。", true); return; }
-      if (!confirmAction([`保存运行配置：${CONFIG_LABELS[name]}（${name}）。`, `当前版本 ${data.revision}；若配置已被其他操作修改，服务端会拒绝。`])) return;
+      if (!await confirmAction([`保存运行配置：${CONFIG_LABELS[name]}（${name}）。`, `当前版本 ${data.revision}；若配置已被其他操作修改，服务端会拒绝。`])) return;
       const result = await GmApi.post("/api/configurations/" + enc(name), { expectedRevision: data.revision, configuration });
       reportSuccess("运行配置已保存", result);
       await loadEventsView();
@@ -737,7 +737,7 @@
           if (!Number.isInteger(row.weekday) || row.weekday < 1 || row.weekday > 7) { feedback("星期须为 1–7。", true); return; }
           if (!time.test(row.start) || !time.test(row.end)) { feedback("时刻须为 HH:mm，结束可为 24:00。", true); return; }
         }
-        if (!confirmAction(["保存团本每周入场时段。", "修改后的时段在下一次入城/换频道时按新表下发；空数组表示关闭。"])) return;
+        if (!await confirmAction(["保存团本每周入场时段。", "修改后的时段在下一次入城/换频道时按新表下发；空数组表示关闭。"])) return;
         const saved = await GmApi.post("/api/raid-windows", result);
         reportSuccess("团本每周入场时段已保存", saved);
         await loadEventsView();
@@ -859,7 +859,7 @@
           if (!newName) { feedback("请输入新角色名。", true); return; }
           if (newName === value.name) { feedback("新角色名与当前名称相同。", true); return; }
           const returnFirst = checkboxValue("#opRenameReturn");
-          if (!confirmAction([`把角色 ${value.account} / ${value.name} 改名为 ${newName}。`, returnFirst ? "角色在线时会先强制回到选角。" : "角色在线时服务端会拒绝。"])) return;
+          if (!await confirmAction([`把角色 ${value.account} / ${value.name} 改名为 ${newName}。`, returnFirst ? "角色在线时会先强制回到选角。" : "角色在线时服务端会拒绝。"])) return;
           const result = await GmApi.post("/api/characters/rename", { account: value.account, name: value.name, newName, returnFirst });
           reportSuccess("角色已改名", result);
           await reloadAccountsAndCharacter();
@@ -872,7 +872,7 @@
           const newName = document.querySelector("#opCopyValue").value.trim();
           if (!newName) { feedback("请输入新角色名。", true); return; }
           if (newName === value.name) { feedback("新角色名不能与原角色相同。", true); return; }
-          if (!confirmAction([`复制角色 ${value.account} / ${value.name} 到新角色 ${newName}。`, "按当前快照创建一个同账号的新角色；源角色必须在选角界面。"])) return;
+          if (!await confirmAction([`复制角色 ${value.account} / ${value.name} 到新角色 ${newName}。`, "按当前快照创建一个同账号的新角色；源角色必须在选角界面。"])) return;
           const result = await GmApi.post("/api/characters/copy", { account: value.account, name: value.name, sourceId: value.id, revision: value.revision, newName });
           reportSuccess("角色已复制", result);
           await reloadAccountsAndCharacter();
@@ -885,7 +885,7 @@
           const confirmName = document.querySelector("#opDeleteConfirm").value.trim();
           if (confirmName !== value.name) { feedback("确认角色名与当前角色不一致。", true); return; }
           const returnFirst = checkboxValue("#opDeleteReturn");
-          if (!confirmAction([`永久删除角色 ${value.account} / ${value.name}（#${value.id}）。`, "这是永久删除，没有软删除，角色存档不可恢复。", returnFirst ? "角色在线时会先强制回到选角。" : "角色在线时服务端会拒绝。"])) return;
+          if (!await confirmAction([`永久删除角色 ${value.account} / ${value.name}（#${value.id}）。`, "这是永久删除，没有软删除，角色存档不可恢复。", returnFirst ? "角色在线时会先强制回到选角。" : "角色在线时服务端会拒绝。"])) return;
           const result = await GmApi.post("/api/characters/delete", { account: value.account, name: value.name, confirmName, returnFirst });
           reportSuccess("角色已永久删除", result);
           await reloadAccountsAndCharacter();
@@ -897,7 +897,7 @@
         run(async () => {
           const spec = document.querySelector("#opTitleSpec").value.trim();
           if (!spec) { feedback("请输入称号/成就范围。", true); return; }
-          if (!confirmAction([`给账号 ${value.account} / 角色 ${value.name} 完成称号/成就：${spec}。`, "可能发放称号、奖励与邮件，请确认范围。" ])) return;
+          if (!await confirmAction([`给账号 ${value.account} / 角色 ${value.name} 完成称号/成就：${spec}。`, "可能发放称号、奖励与邮件，请确认范围。" ])) return;
           const result = await GmApi.post("/api/titles/complete", { account: value.account, name: value.name, spec, returnFirst: checkboxValue("#opTitleReturn") });
           reportSuccess("称号/成就完成请求已执行", result);
           await refreshCharacterView();
@@ -905,7 +905,7 @@
       };
       const npc = document.querySelector("#opNpcFavor");
       if (npc) npc.addEventListener("click", () => run(async () => {
-        if (!confirmAction([`把账号 ${value.account} / 角色 ${value.name} 的 NPC 好感全部拉满。`])) return;
+        if (!await confirmAction([`把账号 ${value.account} / 角色 ${value.name} 的 NPC 好感全部拉满。`])) return;
         const result = await GmApi.post("/api/npc-favor/max", { account: value.account, name: value.name });
         reportSuccess("NPC 好感已拉满", result);
         await refreshCharacterView();
@@ -916,7 +916,7 @@
         run(async () => {
           const flags = [...document.querySelectorAll('input[name="opEquipFlag"]:checked')].reduce((sum, input) => sum + Number(input.value), 0);
           if (!flags) { feedback("请至少选择一个装备栏。", true); return; }
-          if (!confirmAction([`为账号 ${value.account} / 角色 ${value.name} 开通扩展装备栏（flags=${flags}）。`, "服务端只增不减，已有栏位不会关闭。" ])) return;
+          if (!await confirmAction([`为账号 ${value.account} / 角色 ${value.name} 开通扩展装备栏（flags=${flags}）。`, "服务端只增不减，已有栏位不会关闭。" ])) return;
           const result = await GmApi.post("/api/equip-slots", { account: value.account, name: value.name, flags, returnFirst: checkboxValue("#opEquipReturn") });
           reportSuccess("扩展装备栏已更新", result);
           await refreshCharacterView();
@@ -928,7 +928,7 @@
         run(async () => {
           const days = Number(document.querySelector("#opBlackDiamondDays").value);
           if (!Number.isInteger(days) || days < 0 || days > 3650) { feedback("黑钻天数须为 0–3650 的整数。", true); return; }
-          if (!confirmAction([`设置账号 ${value.account} / 角色 ${value.name} 的黑钻会员天数为 ${days}。`, days === 0 ? "0 表示清空到期时间。" : "黑钻为账号级资格。" ])) return;
+          if (!await confirmAction([`设置账号 ${value.account} / 角色 ${value.name} 的黑钻会员天数为 ${days}。`, days === 0 ? "0 表示清空到期时间。" : "黑钻为账号级资格。" ])) return;
           const result = await GmApi.post("/api/black-diamond", { account: value.account, name: value.name, days });
           reportSuccess("黑钻会员已更新", result);
           await refreshCharacterView();
@@ -942,7 +942,7 @@
           const level = Number(document.querySelector("#opExpertJobLevel").value);
           if (!Number.isInteger(type) || type < 1 || type > 4) { feedback("副职业类型须为 1–4。", true); return; }
           if (!Number.isInteger(level) || level < 1 || level > 11) { feedback("副职业等级须为 1–11。", true); return; }
-          if (!confirmAction([`设置账号 ${value.account} / 角色 ${value.name} 的副职业类型 ${type}、等级 ${level}。`])) return;
+          if (!await confirmAction([`设置账号 ${value.account} / 角色 ${value.name} 的副职业类型 ${type}、等级 ${level}。`])) return;
           const result = await GmApi.post("/api/expert-job", { account: value.account, name: value.name, type, level });
           reportSuccess("副职业已更新", result);
           await refreshCharacterView();
@@ -954,7 +954,7 @@
         run(async () => {
           const level = Number(document.querySelector("#opStoryLevel").value);
           if (!Number.isInteger(level) || level < 0 || level > 95) { feedback("剧情等级须为 0–95 的整数。", true); return; }
-          if (!confirmAction([`设置账号 ${value.account} / 角色 ${value.name} 的剧情等级为 ${level}。`, "只改剧情进度等级，不改角色等级、经验、任务。" ])) return;
+          if (!await confirmAction([`设置账号 ${value.account} / 角色 ${value.name} 的剧情等级为 ${level}。`, "只改剧情进度等级，不改角色等级、经验、任务。" ])) return;
           const result = await GmApi.post("/api/story", { account: value.account, name: value.name, level });
           reportSuccess("剧情等级已更新", result);
           await refreshCharacterView();
@@ -967,7 +967,7 @@
           const op = document.querySelector("#opVaultOp").value;
           const amount = Number(document.querySelector("#opVaultAmount").value);
           if (!Number.isInteger(amount) || amount < 0 || amount > 2147483647) { feedback("金库金币数量须为 0–2147483647 的整数。", true); return; }
-          if (!confirmAction([`修改账号 ${value.account} / 角色 ${value.name} 的账号金库金币：${op} ${fmt(amount)}。`, "账号金库为同账号角色共享。" ])) return;
+          if (!await confirmAction([`修改账号 ${value.account} / 角色 ${value.name} 的账号金库金币：${op} ${fmt(amount)}。`, "账号金库为同账号角色共享。" ])) return;
           const result = await GmApi.post("/api/vault-gold", { account: value.account, name: value.name, op, amount });
           reportSuccess("账号金库金币已更新", result);
           await refreshCharacterView();
@@ -979,7 +979,7 @@
         let message;
         if (action === "returning") { body.action = "returning-adventurer"; message = "发放回归冒险家权益"; }
         else { body.action = "lucky-profession"; body.enabled = action === "lucky-on"; message = action === "lucky-on" ? "开启幸运职业" : "关闭幸运职业"; }
-        if (!confirmAction([`${message}：账号 ${value.account} / 角色 ${value.name}。`])) return;
+        if (!await confirmAction([`${message}：账号 ${value.account} / 角色 ${value.name}。`])) return;
         const result = await GmApi.post("/api/adventurer-benefit", body);
         reportSuccess(message + "请求已执行", result);
       })));
@@ -1001,7 +1001,7 @@
             if (!/^[A-Za-z0-9_]{1,16}$/.test(name)) { feedback("冒险团名称须为 1–16 位字母、数字或下划线。", true); return; }
             body.newName = name;
           }
-          if (!confirmAction([`修改账号 ${current.account} 的冒险团${action === "level" ? "等级为 " + body.level : "名称为 " + body.newName}。`, "修改前请退出整个账号；下次登录生效。" ])) return;
+          if (!await confirmAction([`修改账号 ${current.account} 的冒险团${action === "level" ? "等级为 " + body.level : "名称为 " + body.newName}。`, "修改前请退出整个账号；下次登录生效。" ])) return;
           const result = await GmApi.post("/api/adventure", body);
           reportSuccess("冒险团设置已保存", result);
           await loadToolsView();
@@ -1013,7 +1013,7 @@
       const key = button.dataset.opReset;
       const label = RESET_LABELS[key];
       if (!label) return;
-      if (!confirmAction([`${label[0]}：账号 ${account}。`, label[1], "此操作立即生效，会写入操作记录。" ])) return;
+      if (!await confirmAction([`${label[0]}：账号 ${account}。`, label[1], "此操作立即生效，会写入操作记录。" ])) return;
       const result = await GmApi.post("/api/" + key, { account });
       reportSuccess(label[0] + "请求已执行", result);
     })));
@@ -1026,7 +1026,7 @@
         catch (error) { feedback("快捷物品 JSON 解析失败：" + error.message, true); return; }
         if (!Array.isArray(items)) { feedback("快捷物品清单必须是 JSON 数组。", true); return; }
         if (items.length > 100) { feedback("快捷物品最多 100 个。", true); return; }
-        if (!confirmAction([`保存 ${items.length} 个快捷物品。`, "写入数据目录 gm-quick-items.json，不进角色存档。"])) return;
+        if (!await confirmAction([`保存 ${items.length} 个快捷物品。`, "写入数据目录 gm-quick-items.json，不进角色存档。"])) return;
         const result = await GmApi.post("/api/quick-items", { items });
         reportSuccess("快捷物品已保存", result);
         await loadToolsView();

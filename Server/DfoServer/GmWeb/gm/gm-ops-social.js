@@ -152,7 +152,7 @@
     if (guild) {
       const npcs = $("[data-op-social-max-npcs]");
       if (npcs) npcs.addEventListener("click", () => run(async () => {
-        if (!confirmAction([`把公会「${guild.name}」的 NPC 好感全部拉满。`, "会写公会被审计记录；请确认公会数据正确。"])) return;
+        if (!await confirmAction([`把公会「${guild.name}」的 NPC 好感全部拉满。`, "会写公会被审计记录；请确认公会数据正确。"])) return;
         await GmApi.post("/api/characters/social", { account: social.account, name: social.name, operation: "guild-npcs-max", characterId: social.characterId, revision: social.revision, guildId: guild.id, guildRevision: guild.revision });
         reportSuccess("公会 NPC 好感已拉满", null);
         await enterSocial();
@@ -163,7 +163,7 @@
         run(async () => {
           const newName = $("#opSocialGuildNameValue").value.trim();
           if (!newName) { feedback("请输入新的公会名。", true); return; }
-          if (!confirmAction([`把公会「${guild.name}」改名为「${newName}」。`])) return;
+          if (!await confirmAction([`把公会「${guild.name}」改名为「${newName}」。`])) return;
           await GmApi.post("/api/characters/social", { account: social.account, name: social.name, operation: "guild-name", characterId: social.characterId, revision: social.revision, guildId: guild.id, guildRevision: guild.revision, newName });
           reportSuccess("公会名已修改", null);
           await enterSocial();
@@ -186,7 +186,7 @@
             }
           }
           if (!changed.length) { feedback("至少填写一项公会数值。", true); return; }
-          if (!confirmAction([`修改公会「${guild.name}」数值（${mode}）：`, changed.join("、")])) return;
+          if (!await confirmAction([`修改公会「${guild.name}」数值（${mode}）：`, changed.join("、")])) return;
           await GmApi.post("/api/characters/social", body);
           reportSuccess("公会数值已修改", null);
           await enterSocial();
@@ -201,7 +201,7 @@
           if (!guildName) { feedback("请输入公会名。", true); return; }
           const expectedCost = Number($("#opGuildCreateCost").value);
           if (!Number.isInteger(expectedCost) || expectedCost < 0) { feedback("缺少建会费用，请刷新当前数据。", true); return; }
-          if (!confirmAction([`由角色 ${social.account} / ${social.name} 创建公会「${guildName}」，预计消耗 ${fmt(expectedCost)} 金币。`, "创建前必须让整个账号离线。"])) return;
+          if (!await confirmAction([`由角色 ${social.account} / ${social.name} 创建公会「${guildName}」，预计消耗 ${fmt(expectedCost)} 金币。`, "创建前必须让整个账号离线。"])) return;
           await GmApi.post("/api/guild/create", { account: social.account, name: social.name, guildName, expectedCost });
           reportSuccess("公会已创建", null);
           await enterSocial();
@@ -214,7 +214,7 @@
           const partnerAccount = $("#opMarriagePartnerAccount").value.trim();
           const partnerName = $("#opMarriagePartnerName").value.trim();
           if (!partnerAccount || !partnerName) { feedback("请填写配偶账号与角色名。", true); return; }
-          if (!confirmAction([`在 ${social.account} / ${social.name} 与 ${partnerAccount} / ${partnerName} 之间建立婚姻关系。`])) return;
+          if (!await confirmAction([`在 ${social.account} / ${social.name} 与 ${partnerAccount} / ${partnerName} 之间建立婚姻关系。`])) return;
           await GmApi.post("/api/marriage/create", { account: social.account, name: social.name, partnerAccount, partnerName });
           reportSuccess("婚姻关系已建立", null);
           await enterSocial();
@@ -223,7 +223,7 @@
     }
     const marriageMax = $("[data-op-social-marriage-max]");
     if (marriageMax && marriage) marriageMax.addEventListener("click", () => run(async () => {
-      if (!confirmAction([`把 ${social.account} / ${social.name} 与 ${marriage.partner} 的婚戒和婚房提升到上限。`, "会提升双方关系与家具；请确认后执行。"])) return;
+      if (!await confirmAction([`把 ${social.account} / ${social.name} 与 ${marriage.partner} 的婚戒和婚房提升到上限。`, "会提升双方关系与家具；请确认后执行。"])) return;
       await GmApi.post("/api/characters/social", { account: social.account, name: social.name, operation: "marriage-max", characterId: social.characterId, revision: social.revision, marriageId: marriage.id, marriageRevision: marriage.revision });
       reportSuccess("婚姻等级与婚房已拉满", null);
       await enterSocial();
@@ -238,7 +238,7 @@
           const level = Number($("#opHonorLevel").value);
           const maximum = Number((progress.honor || {}).maximum ?? 0);
           if (!Number.isInteger(level) || level < 0 || level > maximum) { feedback(`荣誉等级须为 0–${maximum} 的整数。`, true); return; }
-          if (!confirmAction([`设置角色 ${progress.account} / ${progress.name} 的荣誉等级为 ${level}。`])) return;
+          if (!await confirmAction([`设置角色 ${progress.account} / ${progress.name} 的荣誉等级为 ${level}。`])) return;
           await GmApi.post("/api/characters/progress", { account: progress.account, name: progress.name, operation: "honor", characterId: progress.characterId, revision: progress.revision, level });
           reportSuccess("荣誉等级已保存", null);
           await enterSocial();
@@ -256,7 +256,7 @@
           const powerTitle = Number($("#opPvpTitle").value);
           const body = { account: progress.account, name: progress.name, operation: "pvp", characterId: progress.characterId, revision: progress.revision, pvpRevision: pvp.revision, level, powerTitle };
           if (rating !== null) body.rating = rating;
-          if (!confirmAction([`设置角色 ${progress.account} / ${progress.name} 的决斗等级为 ${level}、称谓为 ${powerTitle}${rating === null ? "" : "、Rating " + rating}。`])) return;
+          if (!await confirmAction([`设置角色 ${progress.account} / ${progress.name} 的决斗等级为 ${level}、称谓为 ${powerTitle}${rating === null ? "" : "、Rating " + rating}。`])) return;
           await GmApi.post("/api/characters/progress", body);
           reportSuccess("决斗进度已保存", null);
           await enterSocial();
@@ -275,7 +275,7 @@
           try { weaponIds = parseIds($("#opAppearanceWeapons").value); avatarIds = parseIds($("#opAppearanceAvatars").value); }
           catch (error) { feedback(error.message, true); return; }
           const modeLabels = { extra: "解锁伤害字体与过场动画", emoticons: "解锁全部表情", partyFrames: "组队边框升级永久", expand: "装扮栏扩容到上限", reset: "清理重复武器外观", job: "解锁武器外观", avatar: "发放武器装扮", all: "全部解锁" };
-          if (!confirmAction([`对角色 ${appearance.Name || appearance.name} 执行外观操作：${modeLabels[mode] || mode}。`, `角色版本 ${appearance.revision}；若版本已变化，服务端会拒绝。`, weaponIds.length ? `武器外观编号：${weaponIds.join(",")}` : "", avatarIds.length ? `武器装扮编号：${avatarIds.join(",")}` : ""].filter(Boolean))) return;
+          if (!await confirmAction([`对角色 ${appearance.Name || appearance.name} 执行外观操作：${modeLabels[mode] || mode}。`, `角色版本 ${appearance.revision}；若版本已变化，服务端会拒绝。`, weaponIds.length ? `武器外观编号：${weaponIds.join(",")}` : "", avatarIds.length ? `武器装扮编号：${avatarIds.join(",")}` : ""].filter(Boolean))) return;
           await GmApi.post("/api/characters/appearance", { account: currentDetail().account, name: currentDetail().name, characterId: appearance.characterId, revision: appearance.revision, mode, weaponIds, avatarIds });
           reportSuccess("外观操作已执行", null);
           await enterSocial();
@@ -354,7 +354,7 @@
         if (!account) { feedback("请先选择账号。", true); return; }
         body.account = account;
       }
-      if (!confirmAction([`${value === "on" ? "开启" : "关闭"}调试开关 ${key}${body.account ? "（账号 " + body.account + "）" : ""}。`, "修改立即在运行中的服务进程生效，重启后恢复默认。"])) return;
+      if (!await confirmAction([`${value === "on" ? "开启" : "关闭"}调试开关 ${key}${body.account ? "（账号 " + body.account + "）" : ""}。`, "修改立即在运行中的服务进程生效，重启后恢复默认。"])) return;
       await GmApi.post("/api/debug", body);
       reportSuccess("调试开关已更新", null);
       await enterDebug();
@@ -374,7 +374,7 @@
           const select = document.querySelector(`[data-op-support-tier="${name}"]`);
           tiers[name] = select ? select.value : "entry";
         }
-        if (!confirmAction([`保存支援兵配置：${companions.join("、")}。`, `辅助档次：王富贵 ${tiers.wangfugui} · 女圣骑士 ${tiers["female-crusader"]} · 小魔女 ${tiers.enchantress}。`])) return;
+        if (!await confirmAction([`保存支援兵配置：${companions.join("、")}。`, `辅助档次：王富贵 ${tiers.wangfugui} · 女圣骑士 ${tiers["female-crusader"]} · 小魔女 ${tiers.enchantress}。`])) return;
         await GmApi.post("/api/support-companions", { companions, tiers });
         reportSuccess("支援兵配置已保存", null);
         await enterDebug();
@@ -382,7 +382,7 @@
     };
     const clear = $("[data-op-support-off]");
     if (clear) clear.addEventListener("click", () => run(async () => {
-      if (!confirmAction(["清空全部支援兵选择。", "会保留当前三个辅助档次，仅把启用名单置为 off。"])) return;
+      if (!await confirmAction(["清空全部支援兵选择。", "会保留当前三个辅助档次，仅把启用名单置为 off。"])) return;
       await GmApi.post("/api/debug", { key: "support-companions", value: "off" });
       reportSuccess("支援兵已清空", null);
       await enterDebug();

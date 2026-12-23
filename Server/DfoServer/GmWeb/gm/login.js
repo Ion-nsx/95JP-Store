@@ -1,6 +1,11 @@
 'use strict';
 
 (() => {
+  // 登录页跟随工作台最近一次主题选择（缺省浅色）；主题只影响外观，不涉及令牌。
+  try {
+    const theme = window.localStorage.getItem('gm100.theme');
+    if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+  } catch (_) {}
   const tokenInput = document.getElementById('token');
   const form = document.getElementById('login-form');
   const submitButton = document.getElementById('submit');

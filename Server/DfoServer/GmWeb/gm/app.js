@@ -63,9 +63,55 @@ function reportSuccess(message, result) {
   toast(text);
 }
 
+// MD3E 确认框：所有调用点都在 async 上下文中，await 后语义与原 window.confirm 一致（true 才继续）。
+// 对话框是页面顶层的 #confirmScrim：焦点落在“取消”，Esc / 点遮罩取消，Tab 在对话框内循环，关闭后还原焦点。
 function confirmAction(lines) {
-  return window.confirm(lines.join("\n") + "\n\n确认执行？");
+  const scrim = $("#confirmScrim");
+  if (!scrim) return Promise.resolve(window.confirm(lines.join("\n") + "\n\n确认执行？"));
+  return new Promise(resolve => {
+    const text = lines.filter(line => line != null && String(line).length).join("\n");
+    const previous = document.activeElement;
+    const body = $("#confirmBody");
+    const ok = $("#confirmOk");
+    const cancel = $("#confirmCancel");
+    if (body) body.textContent = text;
+    // 破坏性操作：按钮文字与色调更醒目（不改服务端校验）。
+    const destructive = /永久|不可恢复|不可撤销|重置|清空|删除|断开|踢回|禁用/.test(text);
+    if (ok) {
+      ok.textContent = destructive ? "确认执行" : "确认";
+      ok.classList.toggle("primary", !destructive);
+      ok.classList.toggle("danger-button", destructive);
+    }
+    const shell = document.querySelector(".app");
+    if (shell) shell.setAttribute("inert", "");
+    const settle = value => {
+      if (scrim.hidden) return;
+      scrim.hidden = true;
+      if (shell) shell.removeAttribute("inert");
+      scrim.onclick = null;
+      cancel.onclick = null;
+      ok.onclick = null;
+      document.removeEventListener("keydown", onKey, true);
+      if (previous && typeof previous.focus === "function") { try { previous.focus({ preventScroll: true }); } catch (_) {} }
+      resolve(value);
+    };
+    const onKey = event => {
+      if (scrim.hidden) return;
+      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); settle(false); return; }
+      if (event.key === "Tab") {
+        if (event.shiftKey && (document.activeElement === cancel || !scrim.contains(document.activeElement))) { event.preventDefault(); ok.focus(); }
+        else if (!event.shiftKey && (document.activeElement === ok || !scrim.contains(document.activeElement))) { event.preventDefault(); cancel.focus(); }
+      }
+    };
+    document.addEventListener("keydown", onKey, true);
+    cancel.onclick = event => { event.preventDefault(); settle(false); };
+    ok.onclick = event => { event.preventDefault(); settle(true); };
+    scrim.onclick = event => { if (event.target === scrim) settle(false); };
+    scrim.hidden = false;
+    if (cancel) cancel.focus();
+  });
 }
+
 
 function setConnection(ok, text) {
   const badge = $("#connectionStatus");
@@ -537,7 +583,7 @@ async function submitGrant(value) {
   formState.ampLevel = String(ampLevel);
   const label = mode === "mail" ? "邮件发送" : "直接入包";
   const ampText = ampAttribute === "无增幅" ? "无增幅" : `${ampAttribute} Lv.${ampLevel}`;
-  if (!confirmAction([
+  if (!await confirmAction([
     `将给账号 ${value.account} / 角色 ${value.name} ${label}物品：`,
     `「${item.name}」(#${itemId}) × ${count}`,
     `强化 ${upgrade} · 锻造 ${refine} · ${ampText}`
@@ -556,7 +602,7 @@ async function submitGrant(value) {
 
 async function submitLevel(value) {
   const next = Number($("#levelValue")?.value ?? formState.level);
-  if (!confirmAction([`将把账号 ${value.account} / 角色 ${value.name} 的等级从 Lv.${value.level} 改为 Lv.${next}。`, "服务端会保留已学技能。"])) return;
+  if (!await confirmAction([`将把账号 ${value.account} / 角色 ${value.name} 的等级从 Lv.${value.level} 改为 Lv.${next}。`, "服务端会保留已学技能。"])) return;
   const result = await GmApi.setLevel(value.account, value.name, next);
   reportSuccess(`已将 ${value.name} 的等级改为 Lv.${next}`, result);
   await reloadCharacter();
@@ -565,7 +611,7 @@ async function submitLevel(value) {
 async function submitExp(value) {
   const exp = Number($("#expValue")?.value ?? formState.exp);
   formState.exp = String(exp);
-  if (!confirmAction([`将把账号 ${value.account} / 角色 ${value.name} 的累计经验设为 ${number(exp)}。`, "服务端会按 exp-table 反推等级后执行 level。"])) return;
+  if (!await confirmAction([`将把账号 ${value.account} / 角色 ${value.name} 的累计经验设为 ${number(exp)}。`, "服务端会按 exp-table 反推等级后执行 level。"])) return;
   const result = await GmApi.setExp(value.account, value.name, exp);
   reportSuccess(`已设置 ${value.name} 的累计经验为 ${number(exp)}`, result);
   await reloadCharacter();
@@ -573,7 +619,7 @@ async function submitExp(value) {
 
 async function submitGold(value) {
   const gold = Number($("#goldValue")?.value ?? formState.gold);
-  if (!confirmAction([`将把账号 ${value.account} / 角色 ${value.name} 的金币从 ${number(value.gold)} 改为 ${number(gold)}。`])) return;
+  if (!await confirmAction([`将把账号 ${value.account} / 角色 ${value.name} 的金币从 ${number(value.gold)} 改为 ${number(gold)}。`])) return;
   const result = await GmApi.setGold(value.account, value.name, gold);
   reportSuccess(`已将 ${value.name} 的金币改为 ${number(gold)}`, result);
   await reloadCharacter();
@@ -595,7 +641,7 @@ async function submitCurrency(value) {
   }
   const label = { set: "设为", add: "增加", sub: "减少" }[op] || op;
   const scope = row.account ? "账号共享" : "角色";
-  if (!confirmAction([`将把账号 ${value.account} 的${row.label || row.key}（${scope}，当前 ${number(row.amount)}）${label} ${number(amount)}。`])) return;
+  if (!await confirmAction([`将把账号 ${value.account} 的${row.label || row.key}（${scope}，当前 ${number(row.amount)}）${label} ${number(amount)}。`])) return;
   const result = row.account
     ? await GmApi.setAccountCurrency(value.account, row.key, op, amount)
     : await GmApi.setCurrency(value.account, value.name, row.key, op, amount);
@@ -609,19 +655,19 @@ async function submitNotice() {
     feedback("请先输入公告正文。", true);
     return;
   }
-  if (!confirmAction([`将向全服在线玩家广播公告：`, text])) return;
+  if (!await confirmAction([`将向全服在线玩家广播公告：`, text])) return;
   const result = await GmApi.notice(text);
   reportSuccess("全服公告已发送", result);
 }
 
 async function submitKick(value, mode) {
   if (mode === "account") {
-    if (!confirmAction([`将断开账号 ${value.account} 的在线连接（与重复登录顶号同一断线回调）。`])) return;
+    if (!await confirmAction([`将断开账号 ${value.account} 的在线连接（与重复登录顶号同一断线回调）。`])) return;
     const result = await GmApi.disconnect(value.account);
     reportSuccess(`已请求断开账号 ${value.account}`, result);
     return;
   }
-  if (!confirmAction([`将把角色 ${value.name}（账号 ${value.account}）踢回选角界面。`])) return;
+  if (!await confirmAction([`将把角色 ${value.name}（账号 ${value.account}）踢回选角界面。`])) return;
   const result = await GmApi.kick(value.account, value.name);
   reportSuccess(`已请求让 ${value.name} 回到选角`, result);
 }
@@ -994,16 +1040,16 @@ async function submitQuestAction(quest, op) {
   const label = row ? `「${row.name}」(#${quest})` : `#${quest}`;
   if (op === "complete") {
     if (row && row.status === "done") { feedback(`任务 ${label} 已经是完成状态。`, true); return; }
-    if (!confirmAction([`将给 ${value.account} / ${value.name} 写任务完成标记：${label}。`, "服务端会先复核任务目录与当前状态；每日/重复任务会被拒绝。"])) return;
+    if (!await confirmAction([`将给 ${value.account} / ${value.name} 写任务完成标记：${label}。`, "服务端会先复核任务目录与当前状态；每日/重复任务会被拒绝。"])) return;
     const result = await GmApi.questAction(value.account, value.name, quest, "complete");
     reportSuccess(`已完成任务 ${label}`, result);
   } else if (op === "reset") {
     if (row && row.status === "todo") { feedback(`任务 ${label} 没有可删除的记录。`, true); return; }
-    if (!confirmAction([`将删除 ${value.account} / ${value.name} 的任务记录：${label}。`, "完成标记与进行中槽一起删除，任务回到可接；已发奖励不回收。"])) return;
+    if (!await confirmAction([`将删除 ${value.account} / ${value.name} 的任务记录：${label}。`, "完成标记与进行中槽一起删除，任务回到可接；已发奖励不回收。"])) return;
     const result = await GmApi.questAction(value.account, value.name, quest, "reset");
     reportSuccess(`已重置任务 ${label}`, result);
   } else if (op === "chain") {
-    if (!confirmAction([`将补全 ${value.name} 的任务整链：${label} 及其全部前置。`, "整链由服务端展开前置闭包后一次提交。"])) return;
+    if (!await confirmAction([`将补全 ${value.name} 的任务整链：${label} 及其全部前置。`, "整链由服务端展开前置闭包后一次提交。"])) return;
     const result = await GmApi.questChain(value.account, value.name, quest);
     reportSuccess(`已补全任务整链 ${label}`, result);
   } else return;
@@ -1018,7 +1064,7 @@ async function submitQuestBatch() {
   if (!value || !data) { feedback("请先读取任务列表。", true); return; }
   const ids = Array.isArray(data.ids) ? data.ids : [];
   if (!ids.length) { feedback("当前筛选没有可写完成的任务（每日/重复/成就/称号不参与批量）。", true); return; }
-  if (!confirmAction([`将把当前筛选的 ${ids.length} 个任务一次写成完成：`, "不含每日、重复、成就与称号任务；服务端复核目录后原子提交。"])) return;
+  if (!await confirmAction([`将把当前筛选的 ${ids.length} 个任务一次写成完成：`, "不含每日、重复、成就与称号任务；服务端复核目录后原子提交。"])) return;
   const result = await GmApi.questBatch(value.account, value.name, ids);
   reportSuccess(`已提交 ${ids.length} 个任务的完成标记`, result);
   questDirty = true;
@@ -1029,7 +1075,7 @@ async function submitQuestBatch() {
 async function submitQuestClear() {
   const value = detail && detail.detail;
   if (!value) return;
-  if (!confirmAction([`将清空 ${value.account} / ${value.name} 的全部任务完成记录。`, "只删完成标记，不动进行中槽；已发奖励不回收，操作写审计。"])) return;
+  if (!await confirmAction([`将清空 ${value.account} / ${value.name} 的全部任务完成记录。`, "只删完成标记，不动进行中槽；已发奖励不回收，操作写审计。"])) return;
   const result = await GmApi.questClear(value.account, value.name);
   reportSuccess("已清空任务完成记录", result);
   questDirty = true;
@@ -1166,7 +1212,7 @@ function bindCareer(selection) {
   if ($("#careerKick")) $("#careerKick").onclick = () => run(async () => {
     const value = detail && detail.detail;
     if (!value) return;
-    if (!confirmAction([`将把 ${value.account} / ${value.name} 踢回选角。`])) return;
+    if (!await confirmAction([`将把 ${value.account} / ${value.name} 踢回选角。`])) return;
     const result = await GmApi.kick(value.account, value.name);
     reportSuccess("已请求让角色回到选角", result);
     careerDirty = true;
@@ -1205,7 +1251,7 @@ async function submitCareer() {
   const branchName = branchRow ? branchRow.name : "分支 " + branch;
   const stageName = stageRow ? stageRow.name : (awakening === 0 ? "未觉醒" : awakening + " 觉");
   const changing = job !== Number(careerView.data.job);
-  if (!confirmAction([
+  if (!await confirmAction([
     `将把 ${value.account} / ${value.name} 的转职写为：${jobName} · ${branchName} · ${stageName}。`,
     changing ? "更换基础职业要求账号离线；在线角色会被服务端拒绝。" : "同职业改分支/觉醒允许在线提交。",
     "写入成功后角色会被送回选角，重新进入才按新职业投影技能、属性与外观。"
@@ -1220,7 +1266,7 @@ async function submitCareer() {
 async function submitResetSkills() {
   const value = detail && detail.detail;
   if (!value) return;
-  if (!confirmAction([`将重置 ${value.account} / ${value.name} 的技能点。`, "按当前分支与觉醒重建双技能树，SP/TP 恢复为当前等级完整额度；在线角色会被送回选角。"])) return;
+  if (!await confirmAction([`将重置 ${value.account} / ${value.name} 的技能点。`, "按当前分支与觉醒重建双技能树，SP/TP 恢复为当前等级完整额度；在线角色会被送回选角。"])) return;
   const result = await GmApi.resetSkills(value.account, value.name);
   reportSuccess("已重置技能点", result);
   careerDirty = true;
@@ -1235,7 +1281,7 @@ async function submitPoints(kind) {
   const amount = Number(input ? input.value : "");
   if (!Number.isInteger(amount) || amount < 0 || amount > 50000) { feedback("额外 SP/TP 须为 0–50000 的整数。", true); return; }
   const label = kind === "tp" ? "额外 TP" : "额外 SP";
-  if (!confirmAction([`将把 ${value.account} / ${value.name} 的${label}设为 ${amount}。`, "只改额外点数来源，不改等级基础额度。"])) return;
+  if (!await confirmAction([`将把 ${value.account} / ${value.name} 的${label}设为 ${amount}。`, "只改额外点数来源，不改等级基础额度。"])) return;
   const result = kind === "tp" ? await GmApi.setTp(value.account, value.name, amount) : await GmApi.setSp(value.account, value.name, amount);
   reportSuccess(`已写入${label} ${amount}`, result);
   careerDirty = true;
@@ -1245,10 +1291,15 @@ async function submitPoints(kind) {
 
 function renderShell() {
   document.body.dataset.page = page;
-  document.querySelectorAll("#nav button").forEach(button => button.classList.toggle("active", button.dataset.page === page));
+  document.querySelectorAll("#nav button").forEach(button => {
+    const active = button.dataset.page === page;
+    button.classList.toggle("active", active);
+    if (active) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
+  });
   const title = PAGES[page] || page;
   $("#pageTitle").textContent = title;
   $("#pageHeading").textContent = title;
+  document.title = title + " · 阿拉德 GM 工作台";
 }
 
 function render() {
@@ -1361,10 +1412,48 @@ function bindShell() {
   $("#syncNow").onclick = () => run(refreshCurrent);
   $("#floatingRefresh").onclick = () => run(refreshCurrent);
   $("#dismissFeedback").onclick = () => feedback("");
-  $("#theme").onclick = () => {
-    document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    localStorage.setItem("gm100.theme", document.documentElement.dataset.theme);
+  const syncThemeLabel = () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "浅色" : "深色";
+    const button = $("#theme");
+    if (!button) return;
+    button.title = "切换到" + next + "主题";
+    button.setAttribute("aria-label", "切换到" + next + "主题");
   };
+  $("#theme").onclick = () => {
+    const dark = document.documentElement.dataset.theme === "dark";
+    document.documentElement.dataset.theme = dark ? "light" : "dark";
+    localStorage.setItem("gm100.theme", document.documentElement.dataset.theme);
+    syncThemeLabel();
+  };
+  syncThemeLabel();
+  const rail = $("#rail");
+  const setRail = open => {
+    document.body.classList.toggle("rail-open", open);
+    if (rail) rail.classList.toggle("open", open);
+    const menu = $("#menuBtn");
+    if (menu) menu.setAttribute("aria-expanded", String(open));
+  };
+  if ($("#menuBtn")) $("#menuBtn").onclick = () => {
+    const open = !document.body.classList.contains("rail-open");
+    setRail(open);
+    if (open && rail) { const active = rail.querySelector("#nav button.active") || rail.querySelector("#nav button:not([disabled])"); if (active) active.focus({ preventScroll: true }); }
+    else if (!open && $("#menuBtn")) $("#menuBtn").focus({ preventScroll: true });
+  };
+  if ($("#railBackdrop")) $("#railBackdrop").onclick = () => setRail(false);
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && document.body.classList.contains("rail-open")) { setRail(false); const menu = $("#menuBtn"); if (menu) menu.focus({ preventScroll: true }); return; }
+    if (event.key === "Tab" && document.body.classList.contains("rail-open") && rail) {
+      const focusable = [...rail.querySelectorAll("a[href],button:not([disabled])")].filter(node => node.offsetParent !== null || node.getClientRects().length > 0);
+      if (!focusable.length) return;
+      const first = focusable[0]; const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      else if (!rail.contains(document.activeElement)) { event.preventDefault(); first.focus(); }
+    }
+  });
+  if (rail) rail.addEventListener("click", event => {
+    if (event.target.closest("#nav [data-page]") && document.body.classList.contains("rail-open")) setRail(false);
+  });
   $("#autoSync").onclick = () => {
     autoSync = !autoSync;
     $("#autoSync").textContent = "心跳：" + (autoSync ? "开" : "关");
@@ -1376,6 +1465,8 @@ function bindShell() {
   });
   document.addEventListener("keydown", event => {
     if (event.altKey && event.key.toLowerCase() === "r") {
+      const scrim = $("#confirmScrim");
+      if (scrim && !scrim.hidden) return;
       event.preventDefault();
       run(refreshCurrent);
     }
