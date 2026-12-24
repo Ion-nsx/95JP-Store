@@ -1280,28 +1280,36 @@ button.is-pending,button[aria-busy="true"]{pointer-events:none;opacity:.62;curso
 :root{--control-sm:32px;--control-md:40px;--control-lg:44px}
 
 /* ═════════════════════════════════════════════════════════════════
-   V8 · 多角色发放目标选择器
+   V8 · 发放清单侧边栏 · 多角色目标选择
    ═════════════════════════════════════════════════════════════════ */
-.multi-target-dialog{width:min(720px,100%);max-height:min(84vh,760px);padding:22px 24px 18px;display:flex;flex-direction:column;gap:10px}
-.multi-target-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.multi-target-head h2{margin:2px 0 0;font-family:var(--font-display);font-size:20px;line-height:1.3;font-weight:650}
-.multi-target-head .eyebrow{margin:0;font-size:11px}
-.multi-target-hint{margin:0;font-size:12.5px;line-height:1.65}
-.multi-target-tools{display:flex;align-items:center;gap:8px}
-.multi-target-tools input{flex:1;min-width:0}
-.multi-target-tools button{flex:none;height:36px;min-height:36px;padding:0 12px;font-size:12.5px}
-.multi-target-list{flex:1;min-height:140px;max-height:46vh;overflow:auto;border:1px solid var(--outline-variant);border-radius:14px;background:var(--surface-container-low);padding:6px 10px}
+.grant-cart-targets{flex:none;padding:2px 22px 0}
+.grant-cart-targets:empty{display:none}
+.cart-targets{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--outline-variant);border-radius:16px;background:var(--surface-container-low)}
+.cart-targets-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.cart-targets-copy{min-width:0;display:flex;flex-direction:column;gap:2px}
+.cart-targets-copy .section-kicker{font-size:10.5px;letter-spacing:.08em;font-weight:650;color:var(--on-surface-variant)}
+.cart-targets-copy strong{font-size:13px;line-height:1.45;color:var(--on-surface);overflow-wrap:anywhere}
+.cart-targets-copy small{font-size:11.5px;line-height:1.5;color:var(--on-surface-variant)}
+#cartTargetsToggle{flex:none;height:30px;min-height:30px;padding:0 10px;font-size:11.5px}
+.cart-target-picker{display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid var(--outline-variant)}
+.cart-target-picker[hidden]{display:none}
+.cart-target-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cart-target-tools input{flex:1;min-width:120px;height:34px;min-height:34px;font-size:12px}
+.cart-target-tools button{flex:none;height:32px;min-height:32px;padding:0 10px;font-size:11.5px}
+.cart-target-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cart-target-foot button{height:30px;min-height:30px;padding:0 10px;font-size:11.5px}
+.multi-target-list{overflow:auto;border:1px solid var(--outline-variant);border-radius:12px;background:var(--surface);padding:4px 8px}
+.cart-target-list{min-height:90px;max-height:190px}
+.cart-target-list .multi-target-rows{grid-template-columns:minmax(0,1fr)}
+.cart-target-list .multi-target-group{padding:5px 0}
 .multi-target-group{padding:6px 0;border-bottom:1px solid var(--outline-variant)}
 .multi-target-group:last-child{border-bottom:0}
 .multi-target-account{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 4px 4px;font-size:12px;font-weight:650;color:var(--on-surface-variant)}
 .multi-target-account small{font-size:11.5px;font-weight:500}
-.multi-target-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px}
+.multi-target-rows{display:grid;gap:4px}
 .multi-target-row{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 8px;border-radius:9px;cursor:pointer}
 .multi-target-row:hover{background:var(--surface-container)}
 .multi-target-row.is-selected{background:color-mix(in srgb,var(--primary-container) 55%,transparent)}
 .multi-target-row input[type="checkbox"]{width:16px;height:16px;flex:none;padding:0;margin:0}
 .multi-target-name{flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .multi-target-meta{flex:none;font-size:11.5px;color:var(--on-surface-variant);white-space:nowrap}
-.multi-target-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:2px}
-.multi-target-foot>div{display:flex;gap:6px}
-.multi-target-foot button{height:36px;min-height:36px;padding:0 16px;font-size:12.5px}
