@@ -348,6 +348,10 @@ internal static partial class GmWebServerTests
         var characters = await http.GetFromJsonAsync<JsonElement>("/api/accounts/acct/characters");
         TestCheck.That(characters[0].GetProperty("level").GetInt32() == 50, "角色列表接口");
         TestCheck.That((await http.GetAsync("/api/accounts/missing/characters")).StatusCode == HttpStatusCode.NotFound, "未知账号返回 404");
+        var targetCharacters = await http.GetFromJsonAsync<JsonElement>("/api/targets/characters");
+        TestCheck.That(targetCharacters.GetArrayLength() == 1 && targetCharacters[0].GetProperty("account").GetString() == "acct" &&
+            targetCharacters[0].GetProperty("name").GetString() == "Hero" && targetCharacters[0].GetProperty("level").GetInt32() == 50,
+            "多角色发放目标列表一次返回账号与角色摘要");
         using var rebind = new HttpRequestMessage(HttpMethod.Get, "/api/accounts") { Headers = { Host = "evil.example" } };
         TestCheck.That((await http.SendAsync(rebind)).StatusCode == HttpStatusCode.Forbidden, "非本机 Host 头被拒绝（防 DNS 重绑定）");
 

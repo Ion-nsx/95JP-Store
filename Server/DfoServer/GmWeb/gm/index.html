@@ -129,6 +129,25 @@
   <div class="grant-cart-body" id="grantCartBody"></div>
   <div class="grant-cart-foot" id="grantCartFoot"></div>
 </aside>
+<div class="scrim" id="multiTargetScrim" hidden>
+  <div class="dialog multi-target-dialog" role="dialog" aria-modal="true" aria-labelledby="multiTargetTitle" aria-describedby="multiTargetHint">
+    <div class="multi-target-head">
+      <div><p class="eyebrow">MULTI TARGET</p><h2 id="multiTargetTitle">多角色发放</h2></div>
+      <button type="button" class="icon-btn" id="multiTargetClose" aria-label="关闭多角色选择" title="关闭"><svg class="ico" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    </div>
+    <p id="multiTargetHint" class="muted multi-target-hint">使用当前发放表单中的物品、数量和发放方式；每个角色单独处理并分别写审计，某个角色失败不会回滚已成功的。</p>
+    <div class="multi-target-tools">
+      <input id="multiTargetSearch" type="search" placeholder="搜索账号或角色名" aria-label="搜索账号或角色名" autocomplete="off">
+      <button type="button" class="quiet" id="multiTargetSelectVisible">全选当前结果</button>
+      <button type="button" class="quiet" id="multiTargetClear">清空</button>
+    </div>
+    <div id="multiTargetList" class="multi-target-list" role="group" aria-label="选择发放角色"></div>
+    <div class="multi-target-foot">
+      <span id="multiTargetCount" class="muted" role="status">已选 0 个角色</span>
+      <div><button type="button" class="quiet" id="multiTargetCancel">取消</button><button type="button" class="primary" id="multiTargetSend" disabled>发放给所选角色</button></div>
+    </div>
+  </div>
+</div>
 <div class="scrim" id="confirmScrim" hidden>
   <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmBody">
     <div class="dialog-head"><span class="dialog-ico" aria-hidden="true"><svg class="ico"><use href="#i-info"/></svg></span><h3 id="confirmTitle">确认操作</h3></div>

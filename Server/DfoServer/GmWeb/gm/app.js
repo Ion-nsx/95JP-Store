@@ -41,6 +41,8 @@ const formState = {
 let grantCart = [];
 let grantCartMode = "direct";
 let grantCartReturnFocus = null;
+// 多角色发放：一次点击把当前表单里的同一件物品依次发给多个角色。
+let multiGrant = { pending: null, rows: [], selected: new Set(), search: "", loading: false, loadedAt: 0, returnFocus: null };
 const GRANT_CART_KEY = "gm100.grantCart.v1";
 const GRANT_CART_LIMIT = 100;
 
@@ -143,7 +145,7 @@ function setSync(text) {
   if (element) element.textContent = text;
   const brief = $("#serviceStatusText");
   if (!brief || !text) return;
-  if (text.startsWith("正在")) brief.textContent = text.includes("提交") ? "正在提交…" : "正在读取…";
+  if (text.startsWith("正在")) brief.textContent = text.includes("提交") ? "正在提交…" : text.includes("发放") ? "正在发放…" : "正在读取…";
   else if (text.includes("已暂停")) brief.textContent = "心跳已暂停";
   else if (serviceOk !== false) brief.textContent = "服务正常";
 }
@@ -193,7 +195,8 @@ async function run(work) {
     // 重新渲染后原按钮可能已被替换、焦点落到 body：按 id / data-* 找新节点恢复，避免键盘操作丢焦点。
     if (document.activeElement === document.body && (focusKey || focusOrigin)) {
       const restored = (focusKey && document.querySelector(focusKey)) || (focusOrigin && focusOrigin.isConnected ? focusOrigin : null);
-      if (restored && typeof restored.focus === "function") { try { restored.focus({ preventScroll: true }); } catch (_) { /* 已卸载 */ } }
+      const visible = restored && (typeof restored.checkVisibility !== "function" || restored.checkVisibility()) && !restored.disabled;
+      if (visible && typeof restored.focus === "function") { try { restored.focus({ preventScroll: true }); } catch (_) { /* 已卸载 */ } }
     }
   }
 }
@@ -394,7 +397,7 @@ function grantPanel(value) {
     <p id="grantHint" class="notice" hidden></p>
     <div class="form-actions">
       <small>直接入包要求角色离线；邮件发送在线也可。普通装备强化 0–31、增幅等级 0–31；工会勋章强化 0–20 且不能增幅。</small>
-      <div><button type="button" id="grantCartButton" class="quiet">发放清单 <span data-cart-count-label>0</span></button><button type="button" id="grantLookup" class="quiet">校验物品</button><button class="primary" type="submit">发放物品</button></div>
+      <div><button type="button" id="grantCartButton" class="quiet">发放清单 <span data-cart-count-label>0</span></button><button type="button" id="grantMultiButton" class="quiet" title="使用当前物品与发放方式，一次发给多个角色">多角色发放</button><button type="button" id="grantLookup" class="quiet">校验物品</button><button class="primary" type="submit">发放物品</button></div>
     </div>
   </form>`);
 }
@@ -635,6 +638,8 @@ function bindOverviewForms(value) {
 
   const grantForm = $("#grantForm");
   if (grantForm) grantForm.onsubmit = event => { event.preventDefault(); run(() => submitGrant(value)); };
+  const multiButton = $("#grantMultiButton");
+  if (multiButton) multiButton.onclick = () => run(openMultiGrantPicker);
   const levelForm = $("#levelForm");
   if (levelForm) levelForm.onsubmit = event => { event.preventDefault(); run(() => submitLevel(value)); };
   const expForm = $("#expForm");
@@ -657,13 +662,13 @@ function bindOverviewForms(value) {
   if (formState.itemId && !formState.itemName) void lookupGrantItem();
 }
 
-async function submitGrant(value) {
+async function readGrantFields() {
   const itemInput = $("#grantItemId");
   if (itemInput) formState.itemId = itemInput.value.trim();
   const item = await lookupGrantItem();
   if (!item) {
     feedback(($("#grantHint") && $("#grantHint").textContent) || "物品校验未通过。", true);
-    return;
+    return null;
   }
   const mode = $("#grantMode") && $("#grantMode").value === "mail" ? "mail" : "direct";
   const itemId = Number(formState.itemId);
@@ -672,12 +677,14 @@ async function submitGrant(value) {
   const refine = Number($("#grantRefine")?.value || 0);
   const ampAttribute = $("#grantAmpAttribute") ? $("#grantAmpAttribute").value : "无增幅";
   const ampLevel = Number($("#grantAmpLevel")?.value || 0);
-  if (!Number.isInteger(upgrade) || upgrade < 0 || upgrade > 31) { feedback("强化等级须为 0–31 的整数。", true); return; }
+  if (!Number.isInteger(count) || count < 1 || count > 99999) { feedback("数量须为 1–99999 的整数。", true); return null; }
+  if (!Number.isInteger(upgrade) || upgrade < 0 || upgrade > 31) { feedback("强化等级须为 0–31 的整数。", true); return null; }
+  if (!Number.isInteger(refine) || refine < 0 || refine > 99) { feedback("锻造等级须为 0–99 的整数。", true); return null; }
   if (ampAttribute !== "无增幅" && (!Number.isInteger(ampLevel) || ampLevel < 1 || ampLevel > 31)) {
     feedback("增幅等级须为 1–31 的整数。", true);
-    return;
+    return null;
   }
-  if (ampAttribute === "无增幅" && ampLevel !== 0) { feedback("增幅属性为「无增幅」时增幅等级须为 0。", true); return; }
+  if (ampAttribute === "无增幅" && ampLevel !== 0) { feedback("增幅属性为「无增幅」时增幅等级须为 0。", true); return null; }
   formState.mode = mode;
   formState.count = String(count);
   formState.upgrade = String(upgrade);
@@ -686,6 +693,13 @@ async function submitGrant(value) {
   formState.ampLevel = String(ampLevel);
   const label = mode === "mail" ? "邮件发送" : "直接入包";
   const ampText = ampAttribute === "无增幅" ? "无增幅" : `${ampAttribute} Lv.${ampLevel}`;
+  return { item, mode, itemId, count, upgrade, refine, ampAttribute, ampLevel, label, ampText };
+}
+
+async function submitGrant(value) {
+  const grant = await readGrantFields();
+  if (!grant) return;
+  const { item, mode, itemId, count, upgrade, refine, ampAttribute, ampLevel, label, ampText } = grant;
   if (!await confirmAction([
     `将给账号 ${value.account} / 角色 ${value.name} ${label}物品：`,
     `「${item.name}」(#${itemId}) × ${count}`,
@@ -1026,6 +1040,240 @@ function closeGrantCart() {
     if (fallback && typeof fallback.focus === "function") {
       try { fallback.focus({ preventScroll: true }); } catch (_) { /* 页面可能已重渲染 */ }
     }
+  }
+}
+
+/* ───────────── 多角色发放：目标选择器 + 当前表单配置批量执行 ─────────────
+   复用现有单角色 /api/mail/item 和 /api/direct/item：每个角色独立请求、独立审计；
+   某个角色失败不会回滚已成功的，其他角色继续。目标列表由 /api/targets/characters 一次聚合返回。 */
+const MULTI_GRANT_LIMIT = 100;
+
+function multiGrantKey(row) { return row.account + "\n" + row.name; }
+function multiGrantRowByKey(key) { return multiGrant.rows.find(row => multiGrantKey(row) === key) || null; }
+
+function multiGrantVisibleRows() {
+  const query = multiGrant.search.trim().toLowerCase();
+  return multiGrant.rows.filter(row => !query || row.account.toLowerCase().includes(query) || row.name.toLowerCase().includes(query));
+}
+
+function updateMultiGrantCount() {
+  const count = multiGrant.selected.size;
+  const counter = $("#multiTargetCount");
+  if (counter) counter.textContent = `已选 ${count} 个角色${count > MULTI_GRANT_LIMIT ? "（超出上限）" : ""}`;
+  const send = $("#multiTargetSend");
+  if (send) send.disabled = !count || count > MULTI_GRANT_LIMIT || multiGrant.loading;
+  document.querySelectorAll("#multiTargetList input[data-multi-account]").forEach(input => {
+    const key = input.dataset.multiAccount + "\n" + input.dataset.multiName;
+    const on = multiGrant.selected.has(key);
+    input.checked = on;
+    const row = input.closest(".multi-target-row");
+    if (row) row.classList.toggle("is-selected", on);
+  });
+}
+
+function renderMultiGrantList() {
+  const list = $("#multiTargetList");
+  if (!list) return;
+  if (multiGrant.loading) {
+    list.innerHTML = '<p class="empty-cart">正在读取角色列表…</p>';
+    updateMultiGrantCount();
+    return;
+  }
+  const rows = multiGrantVisibleRows();
+  if (!rows.length) {
+    list.innerHTML = `<p class="empty-cart">${multiGrant.rows.length ? "没有匹配的角色。" : "没有可选择的角色。"}</p>`;
+    updateMultiGrantCount();
+    return;
+  }
+  const groups = new Map();
+  rows.forEach(row => {
+    if (!groups.has(row.account)) groups.set(row.account, []);
+    groups.get(row.account).push(row);
+  });
+  list.innerHTML = [...groups].map(([account, chars]) => `<section class="multi-target-group">
+    <div class="multi-target-account"><span>账号 ${esc(account)}</span><small>${chars.length} 个角色</small></div>
+    <div class="multi-target-rows">${chars.map(row => {
+      const checked = multiGrant.selected.has(multiGrantKey(row));
+      return `<label class="multi-target-row${checked ? " is-selected" : ""}"><input type="checkbox" data-multi-account="${esc(row.account)}" data-multi-name="${esc(row.name)}"${checked ? " checked" : ""} aria-label="${esc(row.account + " / " + row.name)}"><span class="multi-target-name">${esc(row.name)}</span><small class="multi-target-meta">Lv.${esc(row.level ?? "-")}${row.disabled ? " · 账号已禁用" : ""}</small></label>`;
+    }).join("")}</div>
+  </section>`).join("");
+  updateMultiGrantCount();
+}
+
+async function loadMultiGrantRows() {
+  multiGrant.loading = true;
+  renderMultiGrantList();
+  try {
+    let rows = [];
+    try { rows = (await GmApi.targetCharacters()).items; } catch (_) { rows = []; }
+    if (!Array.isArray(rows) || !rows.length) {
+      // 兼容尚未重启的旧 GM 服务，或聚合接口暂时为空：退回逐账号读取。
+      const roster = (await GmApi.accounts("")).items.filter(row => Number(row.characters) > 0);
+      const lists = await Promise.all(roster.map(async row => {
+        try {
+          const data = await GmApi.characters(row.id);
+          return data.items.map(character => ({ account: row.id, name: character.name, level: character.level, job: character.job, disabled: row.disabled }));
+        } catch (_) { return []; }
+      }));
+      rows = lists.flat();
+    }
+    multiGrant.rows = Array.isArray(rows) ? rows : [];
+    multiGrant.loadedAt = Date.now();
+    const valid = new Set(multiGrant.rows.map(multiGrantKey));
+    multiGrant.selected = new Set([...multiGrant.selected].filter(key => valid.has(key)));
+  } finally {
+    multiGrant.loading = false;
+    renderMultiGrantList();
+  }
+}
+
+async function openMultiGrantPicker() {
+  const scrim = $("#multiTargetScrim");
+  if (!scrim) return;
+  const grant = await readGrantFields();
+  if (!grant) return;
+  multiGrant.pending = grant;
+  multiGrant.search = "";
+  multiGrant.returnFocus = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+  const search = $("#multiTargetSearch");
+  if (search) search.value = "";
+  const hint = $("#multiTargetHint");
+  if (hint) hint.textContent = `发放方式：${grant.label}。将使用「${grant.item.name}」× ${grant.count}（强化 ${grant.upgrade} · 锻造 ${grant.refine} · ${grant.ampText}）；每个角色单独处理并写审计，某个失败不会回滚已成功的。`;
+  scrim.hidden = false;
+  const shell = document.querySelector(".app");
+  if (shell) shell.setAttribute("inert", "");
+  renderMultiGrantList();
+  if (search) search.focus({ preventScroll: true });
+  await loadMultiGrantRows();
+}
+
+function closeMultiGrantPicker(returnFocus = true) {
+  const scrim = $("#multiTargetScrim");
+  if (!scrim || scrim.hidden) return;
+  scrim.hidden = true;
+  const shell = document.querySelector(".app");
+  if (shell) shell.removeAttribute("inert");
+  const back = multiGrant.returnFocus;
+  multiGrant.returnFocus = null;
+  if (!returnFocus) return;
+  const target = back && document.contains(back) && typeof back.focus === "function" ? back : $("#grantMultiButton");
+  if (target && typeof target.focus === "function") {
+    try { target.focus({ preventScroll: true }); } catch (_) { /* 忽略已失效焦点 */ }
+  }
+}
+
+function bindMultiGrantPicker() {
+  const scrim = $("#multiTargetScrim");
+  if (!scrim) return;
+  if ($("#multiTargetClose")) $("#multiTargetClose").onclick = () => closeMultiGrantPicker();
+  if ($("#multiTargetCancel")) $("#multiTargetCancel").onclick = () => closeMultiGrantPicker();
+  scrim.addEventListener("click", event => { if (event.target === scrim) closeMultiGrantPicker(); });
+  const search = $("#multiTargetSearch");
+  if (search) search.addEventListener("input", () => { multiGrant.search = search.value; renderMultiGrantList(); });
+  if ($("#multiTargetClear")) $("#multiTargetClear").onclick = () => { multiGrant.selected.clear(); renderMultiGrantList(); };
+  if ($("#multiTargetSelectVisible")) $("#multiTargetSelectVisible").onclick = () => {
+    for (const row of multiGrantVisibleRows()) {
+      if (multiGrant.selected.size >= MULTI_GRANT_LIMIT) { toast(`单次最多选择 ${MULTI_GRANT_LIMIT} 个角色。`, true); break; }
+      multiGrant.selected.add(multiGrantKey(row));
+    }
+    renderMultiGrantList();
+  };
+  const list = $("#multiTargetList");
+  if (list) list.addEventListener("change", event => {
+    const input = event.target.closest && event.target.closest("input[data-multi-account]");
+    if (!input) return;
+    const key = input.dataset.multiAccount + "\n" + input.dataset.multiName;
+    if (input.checked) {
+      if (multiGrant.selected.size >= MULTI_GRANT_LIMIT && !multiGrant.selected.has(key)) {
+        input.checked = false;
+        toast(`单次最多选择 ${MULTI_GRANT_LIMIT} 个角色。`, true);
+        return;
+      }
+      multiGrant.selected.add(key);
+    } else multiGrant.selected.delete(key);
+    const row = input.closest(".multi-target-row");
+    if (row) row.classList.toggle("is-selected", input.checked);
+    updateMultiGrantCount();
+  });
+  if ($("#multiTargetSend")) $("#multiTargetSend").onclick = () => run(sendMultiGrant);
+  document.addEventListener("keydown", event => {
+    if (scrim.hidden) return;
+    if (event.key === "Escape") { event.preventDefault(); closeMultiGrantPicker(); return; }
+    if (event.key !== "Tab") return;
+    const dialog = scrim.querySelector(".multi-target-dialog");
+    if (!dialog) return;
+    const focusable = [...dialog.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),a[href]')].filter(el => el.getClientRects().length > 0);
+    if (!focusable.length) return;
+    const first = focusable[0], last = focusable[focusable.length - 1];
+    if (!dialog.contains(document.activeElement)) { event.preventDefault(); first.focus(); }
+    else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  });
+}
+
+async function sendMultiGrant() {
+  const grant = multiGrant.pending;
+  if (!grant) { feedback("请先从发放表单打开多角色发放。", true); return; }
+  const targets = [...multiGrant.selected].map(multiGrantRowByKey).filter(Boolean);
+  if (!targets.length) { feedback("请至少选择一个角色。", true); return; }
+  if (targets.length > MULTI_GRANT_LIMIT) { feedback(`单次最多选择 ${MULTI_GRANT_LIMIT} 个角色。`, true); return; }
+  const returnFocus = multiGrant.returnFocus;
+  const names = targets.slice(0, 5).map(row => `${row.account}/${row.name}`).join("、") + (targets.length > 5 ? ` 等 ${targets.length} 个角色` : "");
+  const modeNote = grant.mode === "mail"
+    ? "每个角色单独一封邮件并分别写审计；某个角色失败不会回滚已成功的，其他角色继续。"
+    : "直接入包要求每个角色离线；在线角色会失败，其他角色继续。";
+  closeMultiGrantPicker(false);
+  if (!await confirmAction([
+    `将向 ${targets.length} 个角色${grant.label}相同物品：`,
+    `「${grant.item.name}」(#${grant.itemId}) × ${grant.count}`,
+    `强化 ${grant.upgrade} · 锻造 ${grant.refine} · ${grant.ampText}`,
+    `目标：${names}`,
+    modeNote
+  ])) {
+    // confirmAction 记录的触发按钮在已关闭的目标选择器里；取消时把焦点还给发放表单里的入口按钮。
+    if (returnFocus && document.contains(returnFocus) && typeof returnFocus.focus === "function") {
+      try { returnFocus.focus({ preventScroll: true }); } catch (_) { /* 忽略 */ }
+    }
+    return;
+  }
+  let success = 0;
+  const failed = [];
+  for (let index = 0; index < targets.length; index++) {
+    const row = targets[index];
+    setSync(`正在发放 ${index + 1} / ${targets.length}…`);
+    try {
+      await GmApi.grantItem(grant.mode, {
+        account: row.account, name: row.name, itemId: grant.itemId, count: grant.count,
+        upgrade: grant.upgrade, refine: grant.refine, ampAttribute: grant.ampAttribute, ampLevel: grant.ampLevel
+      });
+      success++;
+    } catch (error) {
+      failed.push({ ...row, error: error.message });
+    }
+  }
+  if (success && grant.mode === "mail") {
+    mailboxDirty = true;
+    if (page === "mailbox") await loadMailbox(true);
+  } else if (success) {
+    inventoryDirty = true;
+    if (page === "inventory") await loadInventory(true);
+  }
+  if (!failed.length) {
+    multiGrant.selected.clear();
+    reportSuccess(`已向 ${success} 个角色${grant.label}「${grant.item.name}」× ${grant.count}`, null);
+  } else {
+    const detail = failed.slice(0, 3).map(row => `${row.account}/${row.name}（${row.error}）`).join("；") + (failed.length > 3 ? " 等" : "");
+    const message = `多角色发放完成：成功 ${success} 个，失败 ${failed.length} 个。${detail}`;
+    feedback(message, true);
+    toast(message, true);
+    // 失败的目标保留选中，成功的目标移除；再次打开目标选择器可直接重试失败项。
+    const failedKeys = new Set(failed.map(multiGrantKey));
+    multiGrant.selected = new Set([...multiGrant.selected].filter(key => failedKeys.has(key)));
+  }
+  multiGrant.pending = null;
+  // 发送过程中的确认框、已关闭的选择器都可能留下不可见焦点；完成或部分失败后统一回到入口按钮。
+  if (returnFocus && document.contains(returnFocus) && typeof returnFocus.focus === "function") {
+    try { returnFocus.focus({ preventScroll: true }); } catch (_) { /* 忽略 */ }
   }
 }
 
@@ -2052,6 +2300,7 @@ async function boot() {
   loadGrantCart();
   bindShell();
   bindGrantCart();
+  bindMultiGrantPicker();
   syncGrantCartUi();
   try {
     await loadStatus();

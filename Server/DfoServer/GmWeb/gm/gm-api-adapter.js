@@ -155,6 +155,17 @@ globalThis.GmApi = (() => {
     };
   }
 
+  // 多角色发放的候选目标：服务端一次聚合所有账号下的角色，避免账号多时 N+1 请求。
+  async function targetCharacters() {
+    const rows = await call("/api/targets/characters");
+    return {
+      items: (Array.isArray(rows) ? rows : []).map(row => ({
+        account: row.account, name: row.name, level: row.level, job: row.job, disabled: Boolean(row.disabled)
+      })),
+      emptyMessage: "服务端没有可选择的角色。"
+    };
+  }
+
   // character_id → account/name：本服以账号+角色名寻址，首版用账号名册反查；30s 内复用。
   let characterIndex = null;
   let characterIndexAt = 0;
@@ -466,7 +477,7 @@ globalThis.GmApi = (() => {
   }
 
   return Object.freeze({
-    ROUTES, ICON_ROUTE, OPERATIONS, request, get: call, post: write, status, accounts, characters, character, characterById,
+    ROUTES, ICON_ROUTE, OPERATIONS, request, get: call, post: write, status, accounts, characters, targetCharacters, character, characterById,
     audit, items, item, inventory, mails, iconUrl, grantItem, setLevel, setExp, setGold, setCurrency,
     setAccountCurrency, notice, disconnect, kick,
     questSearch, questAction, questChain, questBatch, questClear,

@@ -16,6 +16,7 @@ internal sealed record GmWebStatus(int Pid, DateTimeOffset StartedAt, int Channe
     string PvfPath, string DataDirectory, int Online);
 internal sealed record GmWebAccount(string Account, bool Disabled, long Revision, int Characters);
 internal sealed record GmWebCharacter(int Id, int Slot, string Name, int Job, int GrowType, int Level, long Gold, long Revision);
+internal sealed record GmWebTargetCharacter(string Account, string Name, int Level, int Job, bool Disabled);
 
 // GM 站点读取服务进程内数据的窄接口；由 ServerRuntime 用同一份已加载资源与存档实现。
 internal interface IGmWebData
@@ -157,6 +158,18 @@ internal static partial class GmWebServer
         MapAccounts(app, data);
         app.MapGet("/api/accounts/{account}/characters", (string account) =>
             data.Characters(account) is { } rows ? Results.Json(rows) : Results.NotFound(new { error = "账号不存在" }));
+        // 多角色发放的目标选择器：一次只读查询返回所有账号下的角色（账号/角色名/等级/职业）。
+        app.MapGet("/api/targets/characters", () =>
+        {
+            var rows = new List<GmWebTargetCharacter>();
+            foreach (var account in data.Accounts())
+            {
+                if (account.Characters <= 0) continue;
+                foreach (var character in data.Characters(account.Account) ?? [])
+                    rows.Add(new(account.Account, character.Name, character.Level, character.Job, account.Disabled));
+            }
+            return Results.Json(rows);
+        });
         MapReads(app, data);
         MapWrites(app, data);
         MapOperations(app, data);
