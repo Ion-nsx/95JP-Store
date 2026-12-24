@@ -615,9 +615,22 @@
     const options = [1, 2, 3, 4, 5, 6, 7].map(day => `<option value="${day}"${day === weekday ? " selected" : ""}>周${"一二三四五六日"[day - 1]}</option>`).join("");
     return `<tr data-op-raid-row><td><select data-op-raid-field="weekday">${options}</select></td><td><input data-op-raid-field="start" maxlength="5" value="${esc(row.start || "00:00")}" placeholder="00:00"></td><td><input data-op-raid-field="end" maxlength="5" value="${esc(row.end || "24:00")}" placeholder="24:00"></td><td><button type="button" class="quiet" data-op-raid-remove>移除</button></td></tr>`;
   }
+  function setWelfareRowError(row, message) {
+    if (!row) return;
+    row.classList.toggle("is-invalid", Boolean(message));
+    const error = row.querySelector(".welfare-row-error");
+    if (error) { error.textContent = message || ""; error.hidden = !message; }
+    row.querySelectorAll("input").forEach(input => {
+      if (message) input.setAttribute("aria-invalid", "true");
+      else input.removeAttribute("aria-invalid");
+    });
+  }
+  function clearWelfareRowErrors() {
+    document.querySelectorAll("#opWelfareItems tr.is-invalid").forEach(row => setWelfareRowError(row, ""));
+  }
   function welfareItemRowHtml(row) {
     const item = row && typeof row === "object" ? row : {};
-    return `<tr data-welfare-row><td><input data-welfare-field="itemId" inputmode="numeric" maxlength="10" value="${item.itemId ? esc(item.itemId) : ""}" aria-label="物品 ID" placeholder="物品 ID"></td><td><input data-welfare-field="count" type="number" inputmode="numeric" min="1" max="99999" value="${item.count ? esc(item.count) : 1}" aria-label="数量"></td><td>${esc(item.name || "保存后校验")}</td><td><button type="button" class="quiet" data-welfare-remove>移除</button></td></tr>`;
+    return `<tr data-welfare-row><td><input data-welfare-field="itemId" inputmode="numeric" maxlength="10" value="${item.itemId ? esc(item.itemId) : ""}" aria-label="物品 ID" placeholder="物品 ID"></td><td><input data-welfare-field="count" type="number" inputmode="numeric" min="1" max="99999" value="${item.count ? esc(item.count) : 1}" aria-label="数量"></td><td><span data-welfare-name>${esc(item.name || "保存后校验")}</span><span class="welfare-row-error" role="alert" hidden></span></td><td><button type="button" class="quiet" data-welfare-remove>移除</button></td></tr>`;
   }
   function renderEvents() {
     const content = document.querySelector("#content");
@@ -648,7 +661,7 @@
           <div class="table-wrap"><table><thead><tr><th>物品 ID</th><th>数量</th><th>物品</th><th>操作</th></tr></thead><tbody id="opWelfareItems">${welfareItems.map(welfareItemRowHtml).join("")}</tbody></table></div>
           <div class="form-actions"><button type="button" class="quiet" id="opWelfareAddItem">添加物品</button><small>最多 10 种；装备数量 1–10，道具不超过堆叠上限。物品 ID 可在物品资源库中查找。</small></div>
           <p class="gm-ops-subtle">已发放 ${fmt(welfare.deliveredCount)} 人次${welfare.lastGrant ? ` · 最近：${esc(welfare.lastGrant)}${welfare.lastGrantAt ? "（" + esc(secondsText(welfare.lastGrantAt)) + "）" : ""}` : ""}${welfare.lastError ? " · 最近错误：" + esc(welfare.lastError) : ""}</p>
-          <div class="form-actions"><button type="button" class="primary" id="opWelfareSave">保存自动福利设置</button></div>
+          <div class="form-actions"><small>「清空已发放记录」只影响之后的新角色，不会立即补发已有角色。</small><div><button type="button" class="quiet" id="opWelfareReset">清空已发放记录</button><button type="button" class="primary" id="opWelfareSave">保存自动福利设置</button></div></div>
         </form>
       </div>`;
     }
@@ -814,12 +827,28 @@
         if (!current || typeof current !== "object") return;
         const enabled = Boolean(document.querySelector("#opWelfareEnabled") && document.querySelector("#opWelfareEnabled").checked);
         const mode = (document.querySelector("#opWelfareMode") || {}).value || "perCharacter";
-        const items = [...document.querySelectorAll("#opWelfareItems tr")].map(row => ({
+        const rows = [...document.querySelectorAll("#opWelfareItems tr")];
+        clearWelfareRowErrors();
+        const items = rows.map(row => ({
           itemId: Number((row.querySelector('[data-welfare-field="itemId"]') || {}).value),
           count: Number((row.querySelector('[data-welfare-field="count"]') || {}).value)
         }));
-        if (items.some(item => !Number.isSafeInteger(item.itemId) || item.itemId <= 0 || !Number.isSafeInteger(item.count) || item.count <= 0)) {
-          feedback("请填写有效的物品 ID 和数量（正整数）。", true); return;
+        const seenIds = new Set();
+        let firstInvalid = null;
+        rows.forEach((row, index) => {
+          const item = items[index];
+          let message = "";
+          if (!Number.isSafeInteger(item.itemId) || item.itemId <= 0) message = "请输入正整数物品 ID。";
+          else if (!Number.isSafeInteger(item.count) || item.count <= 0) message = "数量必须为正整数。";
+          else if (seenIds.has(item.itemId)) message = `物品 #${item.itemId} 重复配置。`;
+          if (item.itemId > 0) seenIds.add(item.itemId);
+          if (message) { setWelfareRowError(row, message); firstInvalid ??= row; }
+        });
+        if (firstInvalid) {
+          feedback("请先修正标红的物品行。", true);
+          const input = firstInvalid.querySelector("input");
+          if (input) input.focus();
+          return;
         }
         if (enabled && !items.length) { feedback("启用自动福利前至少配置一种物品。", true); return; }
         const lines = [
@@ -828,8 +857,28 @@
           "只对开启后新建的角色生效；已发放记录会被保留，重启或重复扫描不会重复发放。"
         ];
         if (!await confirmAction(lines)) return;
-        const result = await GmApi.post("/api/auto-welfare", { expectedRevision: current.revision, enabled, mode, items });
-        reportSuccess("自动福利设置已保存", result);
+        try {
+          const result = await GmApi.post("/api/auto-welfare", { expectedRevision: current.revision, enabled, mode, items });
+          reportSuccess("自动福利设置已保存", result);
+          await loadEventsView();
+          render();
+        } catch (error) {
+          // 服务端在 config 校验失败时带 field=items / index，把错误直接定位到对应行。
+          if (error && error.payload && error.payload.field === "items" && Number.isInteger(error.payload.index)) {
+            const freshRows = [...document.querySelectorAll("#opWelfareItems tr")];
+            const row = freshRows[error.payload.index];
+            if (row) { setWelfareRowError(row, error.message); const input = row.querySelector("input"); if (input) input.focus(); }
+          }
+          throw error;
+        }
+      }));
+      const welfareReset = document.querySelector("#opWelfareReset");
+      if (welfareReset) welfareReset.addEventListener("click", () => run(async () => {
+        const current = state.events.welfare;
+        if (!current || typeof current !== "object") return;
+        if (!await confirmAction(["清空自动福利已发放记录。", `当前已发放 ${fmt(current.deliveredCount)} 人次。`, "清空后只对之后新建的角色生效，不会立即补发已有角色。"])) return;
+        const result = await GmApi.post("/api/auto-welfare/reset", { expectedRevision: current.revision });
+        reportSuccess("自动福利已发放记录已清空", result);
         await loadEventsView();
         render();
       }));

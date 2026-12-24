@@ -81,7 +81,9 @@ globalThis.GmApi = (() => {
     if (!response.ok || (payload && payload.ok === false)) {
       throw Object.assign(new Error((payload && payload.error) || "操作失败（HTTP " + response.status + "）"), {
         status: response.status,
-        definitive: [400, 403, 404, 409].includes(response.status) || response.status < 500
+        definitive: [400, 403, 404, 409].includes(response.status) || response.status < 500,
+        // 保留结构化错误字段（例如自动福利的 field / index），供页面把错误定位到具体行。
+        payload: payload && typeof payload === "object" && !Array.isArray(payload) ? payload : null
       });
     }
     // 统一拆信封：{ok,data} → data；{ok,text} → text；无信封（/api/status、/api/audit 行数组）原样返回。

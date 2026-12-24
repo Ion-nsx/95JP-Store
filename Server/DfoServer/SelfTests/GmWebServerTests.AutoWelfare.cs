@@ -76,6 +76,30 @@ internal static partial class GmWebServerTests
                 modeCommands.Count(line => line.StartsWith("account acct2 grant ", StringComparison.Ordinal)) == 1 &&
                 modeCommands.Any(line => line.StartsWith("account acct grant Third ", StringComparison.Ordinal)),
                 "每账号一次模式只给每账号的首个新角色发一次");
+
+            using (var duplicateItems = await Post("/api/auto-welfare", new { expectedRevision = 1, enabled = true, mode = "perAccount", items = new[] { new { itemId = 100, count = 1 }, new { itemId = 100, count = 1 } }, confirm = true }))
+            {
+                var duplicateBody = await duplicateItems.Content.ReadFromJsonAsync<JsonElement>();
+                TestCheck.That(duplicateItems.StatusCode == HttpStatusCode.BadRequest &&
+                    duplicateBody.GetProperty("field").GetString() == "items" && duplicateBody.GetProperty("index").GetInt32() == 1,
+                    "自动福利配置错误携带物品行索引，便于页面定位到具体行");
+            }
+
+            using (var reset = await Post("/api/auto-welfare/reset", new { expectedRevision = 1, confirm = true }))
+            {
+                var resetBody = await reset.Content.ReadFromJsonAsync<JsonElement>();
+                var resetData = resetBody.GetProperty("data");
+                TestCheck.That(reset.IsSuccessStatusCode && resetData.GetProperty("deliveredCount").GetInt32() == 0 &&
+                    resetData.GetProperty("baselineCharacterId").GetInt32() == 13,
+                    "清空自动福利已发放记录后把 baseline 重置到当前最大角色，不立即补发已有角色");
+            }
+            int afterReset = data.Commands.Count;
+            GmWebServer.AutoWelfareScan(data, data);
+            TestCheck.That(data.Commands.Count == afterReset, "清空记录后已有角色不会立即重发");
+            data.CharacterRows["acct2"] = [.. data.CharacterRows["acct2"], new(14, 3, "SecondD", 1, 0, 1, 0, 1)];
+            GmWebServer.AutoWelfareScan(data, data);
+            TestCheck.That(data.Commands.Count == afterReset + 1 && data.Commands[^1] == "account acct2 grant SecondD 100 1 0 0 mail",
+                "清空记录后新建角色仍按原有配置正常发放");
         }
         finally
         {

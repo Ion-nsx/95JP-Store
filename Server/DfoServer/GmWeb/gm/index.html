@@ -78,9 +78,16 @@
       <button type="button" class="icon-btn" id="menuBtn" aria-label="打开导航" aria-controls="rail" aria-expanded="false"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
       <span>GM 工作台</span><span class="sep" aria-hidden="true">/</span><b id="pageTitle">角色概览</b>
     </div>
-    <span id="syncText" class="topbar-sync" role="status">正在连接…</span>
     <div class="top-actions">
-      <span id="connectionStatus" class="local-badge status-pill"><i></i> 正在连接</span>
+      <div class="service-wrap">
+        <button type="button" id="serviceStatus" class="service-status" aria-expanded="false" aria-controls="servicePanel" title="查看服务状态" aria-haspopup="dialog"><i aria-hidden="true"></i><span id="serviceStatusText">正在连接</span></button>
+        <div id="servicePanel" class="service-panel" role="dialog" aria-label="服务状态" hidden>
+          <div class="service-panel-head"><strong>本地服务</strong><span id="servicePanelState">连接中</span></div>
+          <p id="syncText" class="service-panel-sync" role="status">正在连接…</p>
+          <p id="status" class="service-panel-detail">正在连接服务端…</p>
+          <div class="service-panel-foot"><button type="button" id="autoSync" class="text-button" aria-pressed="true">心跳：开</button></div>
+        </div>
+      </div>
       <button type="button" id="grantCartOpen" class="icon-btn cart-trigger" title="发放清单" aria-label="打开发放清单" aria-controls="grantCart" aria-expanded="false"><svg class="ico" aria-hidden="true"><use href="#i-bag"/></svg><span id="grantCartBadge" class="cart-badge" hidden>0</span></button>
       <button type="button" id="refresh" class="icon-btn" title="刷新当前数据 · Alt+R" aria-label="刷新当前数据"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg></button>
       <button type="button" id="theme" class="icon-btn theme-button" title="切换明暗主题" aria-label="切换明暗主题"><svg class="ico theme-moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="ico theme-sun" aria-hidden="true"><use href="#i-sun"/></svg></button>
@@ -102,10 +109,6 @@
       </div>
       <div class="workspace-info">
         <p id="recipientDetails" class="recipient-details">请选择账号与角色。</p>
-        <p id="status" class="muted work-status">正在连接服务端…</p>
-      </div>
-      <div class="workspace-actions">
-        <button type="button" id="autoSync" class="text-button" aria-pressed="true">心跳：开</button>
       </div>
     </section>
     <section id="feedback" class="feedback" role="status" hidden>

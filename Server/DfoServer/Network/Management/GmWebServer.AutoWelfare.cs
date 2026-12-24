@@ -41,6 +41,7 @@ internal sealed class GmAutoWelfareState
 internal static partial class GmWebServer
 {
     sealed record AutoWelfareBody(int? ExpectedRevision, bool? Enabled, string? Mode, List<GmAutoWelfareItem>? Items, bool? Confirm);
+    sealed record AutoWelfareResetBody(int? ExpectedRevision, bool? Confirm);
     static readonly object AutoWelfareGate = new();
     static readonly JsonSerializerOptions AutoWelfareJson = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
@@ -207,6 +208,9 @@ internal static partial class GmWebServer
         catch (OperationCanceledException) { }
     }
 
+    static IResult AutoWelfareBad(string message, int index) => Results.Json(
+        new { ok = false, error = message, field = "items", index }, statusCode: Microsoft.AspNetCore.Http.StatusCodes.Status400BadRequest);
+
     static void MapAutoWelfare(WebApplication app, IGmWebData data, IGmAutoWelfareStore store)
     {
         app.MapGet("/api/auto-welfare", () =>
@@ -242,16 +246,17 @@ internal static partial class GmWebServer
 
                     var normalized = new List<GmAutoWelfareItem>();
                     var seen = new HashSet<int>();
-                    foreach (var item in items)
+                    for (int index = 0; index < items.Count; index++)
                     {
-                        if (item.Count is < 1 or > 99999) return Bad("每项物品数量须在 1–99999");
+                        var item = items[index];
+                        if (item.Count is < 1 or > 99999) return AutoWelfareBad("每项物品数量须在 1–99999", index);
                         if (!AutoWelfareItemInfo(data, item.ItemId, out string name, out bool stackable, out int stackLimit, out string error))
-                            return Bad(error);
-                        if (!seen.Add(item.ItemId)) return Bad($"物品 {item.ItemId} 重复配置");
+                            return AutoWelfareBad(error, index);
+                        if (!seen.Add(item.ItemId)) return AutoWelfareBad($"物品 {item.ItemId} 重复配置", index);
                         if (stackable && item.Count > stackLimit)
-                            return Bad($"「{name}」数量 {item.Count} 超过堆叠上限 {stackLimit}");
+                            return AutoWelfareBad($"「{name}」数量 {item.Count} 超过堆叠上限 {stackLimit}", index);
                         if (!stackable && item.Count > 10)
-                            return Bad($"装备「{name}」每封邮件最多 10 件");
+                            return AutoWelfareBad($"装备「{name}」每封邮件最多 10 件", index);
                         normalized.Add(new() { ItemId = item.ItemId, Count = item.Count, Name = name });
                     }
 
@@ -278,6 +283,40 @@ internal static partial class GmWebServer
                 {
                     data.Audit.Append(new(DateTimeOffset.Now, Operator(http), "auto-welfare", "config",
                         "保存自动福利配置", false, "", "", error.Message));
+                    return Bad(error.Message);
+                }
+            }
+        });
+        app.MapPost("/api/auto-welfare/reset", (HttpContext http, AutoWelfareResetBody body) =>
+        {
+            if (body.Confirm != true || body.ExpectedRevision is not >= 0)
+                return Bad("请重新读取自动福利配置并确认清空发放记录");
+            lock (AutoWelfareGate)
+            {
+                try
+                {
+                    var state = LoadAutoWelfare(store);
+                    if (state.Revision != body.ExpectedRevision)
+                        return Bad("自动福利配置已被其他操作修改，请刷新后重试");
+                    state.DeliveredCharacters.Clear();
+                    state.DeliveredAccounts.Clear();
+                    state.PendingItems.Clear();
+                    state.DeliveredCount = 0;
+                    state.LastGrantAt = 0;
+                    state.LastGrant = "";
+                    state.LastError = "";
+                    // 不把已有角色重新纳入范围：清空记录后的下一批福利只给之后新建的角色。
+                    state.BaselineCharacterId = MaxCharacterId(data);
+                    state.Revision++;
+                    SaveAutoWelfare(store, state);
+                    data.Audit.Append(new(DateTimeOffset.Now, Operator(http), "auto-welfare", "reset",
+                        "清空自动福利已发放记录", true, "", "", "OK"));
+                    return Results.Json(new { ok = true, data = AutoWelfareView(state) });
+                }
+                catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or JsonException or UnauthorizedAccessException)
+                {
+                    data.Audit.Append(new(DateTimeOffset.Now, Operator(http), "auto-welfare", "reset",
+                        "清空自动福利已发放记录", false, "", "", error.Message));
                     return Bad(error.Message);
                 }
             }

@@ -14,6 +14,8 @@ let detail = null;
 let audit = null;
 let auditView = { account: "", action: "", ok: "", from: "", to: "", page: 1, pageSize: 50, total: 0 };
 let autoSync = true;
+let overviewTab = "ops";
+let serviceOk = null;
 let heartbeatTimer = null;
 let busy = false;
 let catalog = { q: "", offset: 0, size: 50, total: 0, items: [], next: -1, searched: false, loading: false, filters: { kind: "", rarity: "", min: "", max: "", sort: "" } };
@@ -95,7 +97,10 @@ function confirmAction(lines) {
     const settle = value => {
       if (scrim.hidden) return;
       scrim.hidden = true;
-      if (shell) shell.removeAttribute("inert");
+      if (shell) {
+        const cart = $("#grantCart");
+        if (!cart || cart.hidden) shell.removeAttribute("inert");
+      }
       scrim.onclick = null;
       cancel.onclick = null;
       ok.onclick = null;
@@ -122,16 +127,36 @@ function confirmAction(lines) {
 
 
 function setConnection(ok, text) {
-  const badge = $("#connectionStatus");
+  serviceOk = ok;
+  const badge = $("#serviceStatus");
   if (!badge) return;
   badge.classList.toggle("disconnected", !ok);
-  badge.innerHTML = ok ? "<i></i> 本地服务" : "<i></i> 连接断开";
+  const label = $("#serviceStatusText");
+  if (label) label.textContent = ok ? "服务正常" : "连接断开";
+  const state = $("#servicePanelState");
+  if (state) state.textContent = ok ? "连接正常" : "已断开";
   if (text) badge.title = text;
 }
 
 function setSync(text) {
   const element = $("#syncText");
   if (element) element.textContent = text;
+  const brief = $("#serviceStatusText");
+  if (!brief || !text) return;
+  if (text.startsWith("正在")) brief.textContent = text.includes("提交") ? "正在提交…" : "正在读取…";
+  else if (text.includes("已暂停")) brief.textContent = "心跳已暂停";
+  else if (serviceOk !== false) brief.textContent = "服务正常";
+}
+
+// 为工作台里会因重渲染被替换的按钮生成一个稳定选择器（id 或 data-* 属性）。
+function focusKeyOf(element) {
+  if (!element || element === document.body || typeof element.focus !== "function") return "";
+  const escape = value => window.CSS && typeof window.CSS.escape === "function" ? window.CSS.escape(String(value)) : String(value).replace(/["\\]/g, "\\$&");
+  if (element.id) return "#" + escape(element.id);
+  const names = ["data-op-events-tab", "data-op-event-op", "data-op-event-id", "data-op-config-save", "data-page", "data-grant", "data-tune", "data-cart-inc", "data-cart-dec", "data-cart-remove", "data-cart-mode", "data-welfare-remove", "data-op-debug-key", "data-op-open", "data-quest-page"];
+  const attrs = names.filter(name => element.hasAttribute(name)).slice(0, 2);
+  if (!attrs.length) return "";
+  return element.tagName.toLowerCase() + attrs.map(name => `[${name}="${escape(element.getAttribute(name))}"]`).join("");
 }
 
 async function run(work) {
@@ -139,11 +164,11 @@ async function run(work) {
   busy = true;
   document.body.setAttribute("aria-busy", "true");
   const active = document.activeElement;
-  const clicked = active && active.closest && active.closest("#content button, #grantCart button, #rail button, .workspace-actions button, .dialog-foot button");
+  const focusKey = focusKeyOf(active);
+  const focusOrigin = active && active !== document.body ? active : null;
+  const clicked = active && active.closest && active.closest("#content button, #grantCart button, #rail button, .service-panel button, .dialog-foot button");
   // 可点击的普通按钮视为一次提交；页签、导航、刷新等即时动作只显示顶部进度条。
   const pending = clicked && !clicked.matches("[data-op-events-tab], [data-op-debug-key], [data-op-open], #previous, #next, #refresh, #syncNow, #grantCartOpen, #grantCartClose, #menuBtn, #theme, #autoSync, [data-refresh-local], .quest-chip, .nav button, .tab");
-  const label = pending ? String((clicked.getAttribute("aria-label") || clicked.textContent) || "").replace(/\s+/g, " ").trim() : "";
-  const submit = document.querySelector("#grantCartSubmit");
   if (pending) {
     clicked.classList.add("is-pending");
     clicked.setAttribute("aria-busy", "true");
@@ -165,6 +190,11 @@ async function run(work) {
       clicked.removeAttribute("aria-busy");
     }
     if (status) setSync(`心跳正常 · PID ${status.pid} · 频道 ${status.channelPort} / 游戏 ${status.gamePort} · ${clock()}`);
+    // 重新渲染后原按钮可能已被替换、焦点落到 body：按 id / data-* 找新节点恢复，避免键盘操作丢焦点。
+    if (document.activeElement === document.body && (focusKey || focusOrigin)) {
+      const restored = (focusKey && document.querySelector(focusKey)) || (focusOrigin && focusOrigin.isConnected ? focusOrigin : null);
+      if (restored && typeof restored.focus === "function") { try { restored.focus({ preventScroll: true }); } catch (_) { /* 已卸载 */ } }
+    }
   }
 }
 
@@ -335,6 +365,7 @@ function currentCurrency(value) {
 }
 
 function grantPanel(value) {
+  const advancedOpen = Number(formState.upgrade) > 0 || Number(formState.refine) > 0 || formState.ampAttribute !== "无增幅" || Number(formState.ampLevel) > 0;
   return panel("发放物品", `<form id="grantForm">
     <div class="form-grid">
       <label>物品 ID<input id="grantItemId" inputmode="numeric" autocomplete="off" value="${esc(formState.itemId)}" placeholder="例如 100"></label>
@@ -344,20 +375,25 @@ function grantPanel(value) {
         <option value="direct"${formState.mode === "direct" ? " selected" : ""}>直接入包（要求角色离线）</option>
         <option value="mail"${formState.mode === "mail" ? " selected" : ""}>邮件发送（在线也可）</option>
       </select></label>
-      <label>强化等级（普通装备 0–31 / 勋章 0–20）<input id="grantUpgrade" type="number" min="0" max="31" value="${esc(formState.upgrade)}"></label>
-      <label>锻造等级（0–99）<input id="grantRefine" type="number" min="0" max="99" value="${esc(formState.refine)}"></label>
-      <label>增幅属性<select id="grantAmpAttribute">
-        <option value="无增幅"${formState.ampAttribute === "无增幅" ? " selected" : ""}>无增幅</option>
-        <option value="力量"${formState.ampAttribute === "力量" ? " selected" : ""}>力量</option>
-        <option value="智力"${formState.ampAttribute === "智力" ? " selected" : ""}>智力</option>
-        <option value="体力"${formState.ampAttribute === "体力" ? " selected" : ""}>体力</option>
-        <option value="精神"${formState.ampAttribute === "精神" ? " selected" : ""}>精神</option>
-      </select></label>
-      <label>增幅等级（0–31）<input id="grantAmpLevel" type="number" min="0" max="31" value="${esc(formState.ampLevel)}"></label>
     </div>
+    <details class="grant-advanced" id="grantAdvanced"${advancedOpen ? " open" : ""}>
+      <summary>高级属性：强化 / 锻造 / 增幅</summary>
+      <div class="form-grid">
+        <label>强化等级（普通装备 0–31 / 勋章 0–20）<input id="grantUpgrade" type="number" min="0" max="31" value="${esc(formState.upgrade)}"></label>
+        <label>锻造等级（0–99）<input id="grantRefine" type="number" min="0" max="99" value="${esc(formState.refine)}"></label>
+        <label>增幅属性<select id="grantAmpAttribute">
+          <option value="无增幅"${formState.ampAttribute === "无增幅" ? " selected" : ""}>无增幅</option>
+          <option value="力量"${formState.ampAttribute === "力量" ? " selected" : ""}>力量</option>
+          <option value="智力"${formState.ampAttribute === "智力" ? " selected" : ""}>智力</option>
+          <option value="体力"${formState.ampAttribute === "体力" ? " selected" : ""}>体力</option>
+          <option value="精神"${formState.ampAttribute === "精神" ? " selected" : ""}>精神</option>
+        </select></label>
+        <label>增幅等级（0–31）<input id="grantAmpLevel" type="number" min="0" max="31" value="${esc(formState.ampLevel)}"></label>
+      </div>
+    </details>
     <p id="grantHint" class="notice" hidden></p>
     <div class="form-actions">
-      <small>普通装备强化 0–31、增幅等级 0–31（选属性后 1–31）；工会勋章强化 0–20 且不能增幅。物品名称与图标来自物品检索/详情接口；直接入包由服务端拒绝在线角色，邮件发送不要求小退。</small>
+      <small>直接入包要求角色离线；邮件发送在线也可。普通装备强化 0–31、增幅等级 0–31；工会勋章强化 0–20 且不能增幅。</small>
       <div><button type="button" id="grantCartButton" class="quiet">发放清单 <span data-cart-count-label>0</span></button><button type="button" id="grantLookup" class="quiet">校验物品</button><button class="primary" type="submit">发放物品</button></div>
     </div>
   </form>`);
@@ -431,6 +467,39 @@ function kickPanel(value) {
   </form>`);
 }
 
+function bindOverviewTabs() {
+  const tabs = [...document.querySelectorAll("[data-overview-tab]")];
+  if (!tabs.length) return;
+  const keys = tabs.map(tab => tab.dataset.overviewTab);
+  if (!keys.includes(overviewTab)) overviewTab = keys[0];
+  const select = (key, focus = false) => {
+    if (!keys.includes(key)) return;
+    overviewTab = key;
+    tabs.forEach(tab => {
+      const on = tab.dataset.overviewTab === key;
+      tab.classList.toggle("active", on);
+      tab.setAttribute("aria-selected", String(on));
+      tab.tabIndex = on ? 0 : -1;
+      if (on && focus) tab.focus();
+    });
+    document.querySelectorAll("[data-overview-pane]").forEach(pane => { pane.hidden = pane.dataset.overviewPane !== key; });
+  };
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => select(tab.dataset.overviewTab));
+    tab.addEventListener("keydown", event => {
+      if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      let next = index;
+      if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+      else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === "Home") next = 0;
+      else next = tabs.length - 1;
+      select(tabs[next].dataset.overviewTab, true);
+    });
+  });
+  select(overviewTab);
+}
+
 function renderOverview() {
   const content = $("#content");
   if (!detail) {
@@ -440,6 +509,12 @@ function renderOverview() {
   const value = detail.detail;
   const parsed = value.parsed || {};
   const role = value.job ?? "-";
+  const tabDefs = [["ops", "常用操作"], ["data", "角色数据"], ["dev", "开发参考"]];
+  if (!tabDefs.some(([key]) => key === overviewTab)) overviewTab = "ops";
+  const currentTab = overviewTab;
+  const tabBar = `<div class="tabs overview-tabs" role="tablist" aria-label="角色概览分区">${tabDefs.map(([key, label]) =>
+    `<button type="button" role="tab" class="tab${key === currentTab ? " active" : ""}" id="overviewTab-${key}" aria-selected="${key === currentTab}" aria-controls="overviewPane-${key}" tabindex="${key === currentTab ? "0" : "-1"}" data-overview-tab="${key}">${label}</button>`).join("")}</div>`;
+  const pane = (key, body) => `<div class="overview-pane" id="overviewPane-${key}" role="tabpanel" aria-labelledby="overviewTab-${key}" data-overview-pane="${key}"${key === currentTab ? "" : " hidden"}>${body}</div>`;
   content.innerHTML = `
     <section class="character-summary">
       <div class="character-emblem">${esc(String(value.name || "?").slice(0, 1))}</div>
@@ -456,16 +531,12 @@ function renderOverview() {
       <div class="overview-metric"><span>SP / TP</span><strong>${number(parsed.sp)} / ${number(parsed.tp)}</strong><small>已学习技能 ${number(parsed.skills)}</small></div>
       <div class="overview-metric"><span>已完成任务</span><strong>${number(parsed.quests)}</strong><small>存档版本 ${esc(value.revision)}</small></div>
     </div>
-    ${grantPanel(value)}
-    ${levelPanel(value)}
-    ${moneyPanel(value)}
-    ${noticePanel(value)}
-    ${kickPanel(value)}
-    ${walletPanel(value)}
-    ${statsPanel(value)}
-    ${panel("角色摘要", `<p class="notice">${esc(value.summary || "没有读到 account show 摘要。")}</p><p class="muted">位置 ${esc(parsed.position || "-")} · 剧情进度 ${number(parsed.story)}</p>`)}
-    ${mapPanel()}`;
+    ${tabBar}
+    ${pane("ops", `${grantPanel(value)}${levelPanel(value)}${moneyPanel(value)}${noticePanel(value)}${kickPanel(value)}`)}
+    ${pane("data", `${walletPanel(value)}${statsPanel(value)}${panel("角色摘要", `<p class="notice">${esc(value.summary || "没有读到 account show 摘要。")}</p><p class="muted">位置 ${esc(parsed.position || "-")} · 剧情进度 ${number(parsed.story)}</p>`)}`)}
+    ${pane("dev", mapPanel())}`;
   bindOverviewForms(value);
+  bindOverviewTabs();
 }
 
 function bindText(selector, key, event = "input") {
@@ -802,8 +873,10 @@ function renderCatalog() {
       }
       formState.itemId = String(id);
       formState.itemName = item ? item.name : "";
+      overviewTab = "ops";
       await switchPage("overview");
       await lookupGrantItem();
+      if ($("#grantAdvanced")) $("#grantAdvanced").open = true;
       feedback(`已把物品 ${item ? "「" + item.name + "」" : "#" + id} 带入发放表单，可设置强化、锻造与增幅。`);
       if ($("#grantCount")) $("#grantCount").focus();
     });
@@ -923,6 +996,8 @@ function openGrantCart() {
   const scrim = $("#grantCartScrim");
   if (scrim) scrim.hidden = false;
   document.body.classList.add("cart-open");
+  const shell = document.querySelector(".app");
+  if (shell) shell.setAttribute("inert", "");
   const openButton = $("#grantCartOpen");
   if (openButton) openButton.setAttribute("aria-expanded", "true");
   if ($("#grantCartClose")) $("#grantCartClose").focus({ preventScroll: true });
@@ -935,12 +1010,22 @@ function closeGrantCart() {
   const scrim = $("#grantCartScrim");
   if (scrim) scrim.hidden = true;
   document.body.classList.remove("cart-open");
+  const shell = document.querySelector(".app");
+  const confirmScrim = $("#confirmScrim");
+  if (shell && (!confirmScrim || confirmScrim.hidden)) shell.removeAttribute("inert");
   const openButton = $("#grantCartOpen");
   if (openButton) openButton.setAttribute("aria-expanded", "false");
   const back = grantCartReturnFocus;
   grantCartReturnFocus = null;
+  let restored = false;
   if (back && document.contains(back) && typeof back.focus === "function") {
-    try { back.focus({ preventScroll: true }); } catch (_) { /* 忽略已失效焦点 */ }
+    try { back.focus({ preventScroll: true }); restored = document.activeElement === back; } catch (_) { /* 忽略已失效焦点 */ }
+  }
+  if (!restored) {
+    const fallback = $("#grantCartOpen") || $("#refresh") || $("#theme");
+    if (fallback && typeof fallback.focus === "function") {
+      try { fallback.focus({ preventScroll: true }); } catch (_) { /* 页面可能已重渲染 */ }
+    }
   }
 }
 
@@ -1854,6 +1939,22 @@ function bindShell() {
   });
   $("#refresh").onclick = () => run(refreshCurrent);
   $("#dismissFeedback").onclick = () => feedback("");
+  const serviceButton = $("#serviceStatus");
+  const servicePanel = $("#servicePanel");
+  const serviceWrap = document.querySelector(".service-wrap");
+  const closeServicePanel = returnFocus => {
+    if (!servicePanel || servicePanel.hidden) return;
+    servicePanel.hidden = true;
+    if (serviceButton) {
+      serviceButton.setAttribute("aria-expanded", "false");
+      if (returnFocus) serviceButton.focus({ preventScroll: true });
+    }
+  };
+  if (serviceButton && servicePanel) serviceButton.addEventListener("click", () => {
+    const open = servicePanel.hidden;
+    servicePanel.hidden = !open;
+    serviceButton.setAttribute("aria-expanded", String(open));
+  });
   const syncThemeLabel = () => {
     const next = document.documentElement.dataset.theme === "dark" ? "浅色" : "深色";
     const button = $("#theme");
@@ -1905,6 +2006,7 @@ function bindShell() {
   document.addEventListener("click", event => {
     const finder = $("#accountFinder");
     if (finder && finder.open && !finder.contains(event.target)) finder.open = false;
+    if (servicePanel && !servicePanel.hidden && serviceWrap && !serviceWrap.contains(event.target)) closeServicePanel(false);
     if (event.target.closest("[data-empty-select-account]")) {
       const select = $("#accounts");
       if (select) { select.scrollIntoView({ block: "center", behavior: "smooth" }); select.focus(); }
@@ -1915,6 +2017,7 @@ function bindShell() {
   document.addEventListener("keydown", event => {
     const finder = $("#accountFinder");
     if (event.key === "Escape" && finder && finder.open) { finder.open = false; return; }
+    if (event.key === "Escape" && servicePanel && !servicePanel.hidden) { closeServicePanel(true); return; }
     if (event.altKey && event.key.toLowerCase() === "r") {
       const scrim = $("#confirmScrim");
       if (scrim && !scrim.hidden) return;
